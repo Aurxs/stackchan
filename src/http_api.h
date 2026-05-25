@@ -1,0 +1,39 @@
+#pragma once
+
+#include "config.h"
+#include "display_status.h"
+#include "face_renderer.h"
+#include "motion_controller.h"
+#include "wifi_manager.h"
+
+#include <Arduino.h>
+#include <ArduinoJson.h>
+#include <WebServer.h>
+
+class HttpApi {
+public:
+    void begin(DeviceConfig& config, StackChanWifiManager& wifiManager, MotionController& motionController,
+               FaceRenderer& faceRenderer, DisplayStatus& displayStatus);
+    void loop();
+
+private:
+    WebServer server_{80};
+    DeviceConfig* config_                    = nullptr;
+    StackChanWifiManager* wifiManager_       = nullptr;
+    MotionController* motionController_      = nullptr;
+    FaceRenderer* faceRenderer_              = nullptr;
+    DisplayStatus* displayStatus_            = nullptr;
+
+    void registerRoutes();
+    void handleStatus();
+    void handleFace();
+    void handleMotor();
+    void handleMotion();
+    void handleWifi();
+    void handleRoot();
+    void handleNotFound();
+
+    bool parseJsonBody(JsonDocument& doc);
+    void sendJson(JsonDocument& doc, int status = 200);
+    void sendError(int status, const String& code, const String& message);
+};
