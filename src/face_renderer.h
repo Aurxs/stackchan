@@ -25,6 +25,9 @@ public:
 private:
     FacePreset currentFace_ = FacePreset::Neutral;
 
-    void drawEyes(int16_t cx1, int16_t cx2, int16_t cy, int16_t rx, int16_t ry);
-    void drawMouth(int16_t centerX, int16_t y);
+    void drawSimpleFace(FacePreset face);
+    void drawSimpleEye(int16_t cx, int16_t cy, int16_t radius, int16_t eyelidWidth, int16_t eyelidHeight, float open,
+                       FacePreset face, bool left);
+    void drawSimpleMouth(int16_t cx, int16_t cy, int16_t minWidth, int16_t maxWidth, int16_t minHeight,
+                         int16_t maxHeight, float open);
 };

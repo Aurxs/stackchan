@@ -5,7 +5,28 @@
 namespace {
 constexpr uint16_t kBackground = TFT_BLACK;
 constexpr uint16_t kFaceColor  = TFT_WHITE;
-constexpr uint16_t kAccent     = TFT_CYAN;
+
+int16_t scaleX(int16_t value, int16_t width)
+{
+    return static_cast<int16_t>((static_cast<int32_t>(value) * width + 160) / 320);
+}
+
+int16_t scaleY(int16_t value, int16_t height)
+{
+    return static_cast<int16_t>((static_cast<int32_t>(value) * height + 120) / 240);
+}
+
+int16_t scaleMin(int16_t value, int16_t width, int16_t height)
+{
+    const int16_t scaledX = scaleX(value, width);
+    const int16_t scaledY = scaleY(value, height);
+    return scaledX < scaledY ? scaledX : scaledY;
+}
+
+int16_t clampMin(int16_t value, int16_t minimum)
+{
+    return value < minimum ? minimum : value;
+}
 
 String normalizeName(const String& input)
 {
@@ -35,54 +56,10 @@ bool FaceRenderer::setFace(const String& name)
 void FaceRenderer::draw()
 {
     auto& display = M5StackChan.Display();
-    const int16_t w = display.width();
-    const int16_t h = display.height();
-    const int16_t eyeY = h / 2 - 28;
-    const int16_t leftX = w / 2 - 58;
-    const int16_t rightX = w / 2 + 58;
 
     display.startWrite();
     display.fillScreen(kBackground);
-
-    switch (currentFace_) {
-    case FacePreset::Neutral:
-        drawEyes(leftX, rightX, eyeY, 20, 26);
-        display.drawFastHLine(w / 2 - 34, h / 2 + 46, 68, kFaceColor);
-        break;
-    case FacePreset::Happy:
-        display.fillEllipse(leftX, eyeY, 22, 28, kFaceColor);
-        display.fillEllipse(rightX, eyeY, 22, 28, kFaceColor);
-        for (int i = 0; i < 4; ++i) {
-            display.drawArc(w / 2, h / 2 + 20, 62 + i, 63 + i, 20, 160, kFaceColor);
-        }
-        break;
-    case FacePreset::Sad:
-        drawEyes(leftX, rightX, eyeY, 17, 24);
-        for (int i = 0; i < 4; ++i) {
-            display.drawArc(w / 2, h / 2 + 88, 56 + i, 57 + i, 200, 340, kFaceColor);
-        }
-        break;
-    case FacePreset::Angry:
-        display.fillEllipse(leftX, eyeY + 5, 20, 23, kFaceColor);
-        display.fillEllipse(rightX, eyeY + 5, 20, 23, kFaceColor);
-        display.drawLine(leftX - 32, eyeY - 32, leftX + 24, eyeY - 12, kAccent);
-        display.drawLine(rightX - 24, eyeY - 12, rightX + 32, eyeY - 32, kAccent);
-        display.drawFastHLine(w / 2 - 32, h / 2 + 52, 64, kFaceColor);
-        break;
-    case FacePreset::Sleepy:
-        for (int i = 0; i < 4; ++i) {
-            display.drawArc(leftX, eyeY + 16, 24 + i, 25 + i, 200, 340, kFaceColor);
-            display.drawArc(rightX, eyeY + 16, 24 + i, 25 + i, 200, 340, kFaceColor);
-        }
-        display.drawFastHLine(w / 2 - 26, h / 2 + 48, 52, kFaceColor);
-        break;
-    case FacePreset::Surprised:
-        drawEyes(leftX, rightX, eyeY, 21, 29);
-        display.fillCircle(w / 2, h / 2 + 50, 24, kFaceColor);
-        display.fillCircle(w / 2, h / 2 + 50, 13, kBackground);
-        break;
-    }
-
+    drawSimpleFace(currentFace_);
     display.endWrite();
 }
 
@@ -131,9 +108,100 @@ String FaceRenderer::currentName() const
     return toName(currentFace_);
 }
 
-void FaceRenderer::drawEyes(int16_t cx1, int16_t cx2, int16_t cy, int16_t rx, int16_t ry)
+void FaceRenderer::drawSimpleFace(FacePreset face)
+{
+    auto& display      = M5StackChan.Display();
+    const int16_t w    = display.width();
+    const int16_t h    = display.height();
+    const int16_t eyeR = clampMin(scaleMin(8, w, h), 3);
+    const int16_t lidW = clampMin(scaleMin(24, w, h), eyeR * 2);
+    const int16_t lidH = clampMin(scaleMin(24, w, h), eyeR * 2);
+
+    float eyeOpen  = 1.0f;
+    float mouthOpen = 0.0f;
+    switch (face) {
+    case FacePreset::Neutral:
+        break;
+    case FacePreset::Happy:
+        mouthOpen = 0.15f;
+        break;
+    case FacePreset::Sad:
+        eyeOpen = 0.9f;
+        break;
+    case FacePreset::Angry:
+        eyeOpen = 0.85f;
+        break;
+    case FacePreset::Sleepy:
+        eyeOpen = 0.55f;
+        break;
+    case FacePreset::Surprised:
+        mouthOpen = 0.75f;
+        break;
+    }
+
+    drawSimpleEye(scaleX(90, w), scaleY(93, h), eyeR, lidW, lidH, eyeOpen, face, true);
+    drawSimpleEye(scaleX(230, w), scaleY(96, h), eyeR, lidW, lidH, eyeOpen, face, false);
+    drawSimpleMouth(scaleX(160, w), scaleY(148, h), scaleX(50, w), scaleX(90, w), clampMin(scaleY(8, h), 2),
+                    clampMin(scaleY(58, h), 8), mouthOpen);
+}
+
+void FaceRenderer::drawSimpleEye(int16_t cx, int16_t cy, int16_t radius, int16_t eyelidWidth, int16_t eyelidHeight,
+                                 float open, FacePreset face, bool left)
 {
     auto& display = M5StackChan.Display();
-    display.fillEllipse(cx1, cy, rx, ry, kFaceColor);
-    display.fillEllipse(cx2, cy, rx, ry, kFaceColor);
+    display.fillCircle(cx, cy, radius, kFaceColor);
+
+    const int16_t x       = cx - eyelidWidth / 2;
+    const int16_t y       = cy - eyelidHeight / 2;
+    const int16_t closedH = static_cast<int16_t>(eyelidHeight * (1.0f - open));
+
+    switch (face) {
+    case FacePreset::Happy:
+        if (closedH > 0) {
+            display.fillRect(x, y, eyelidWidth, static_cast<int16_t>(closedH * 0.6f), kBackground);
+        }
+        display.fillRect(x, y + static_cast<int16_t>(eyelidHeight * 0.6f), eyelidWidth,
+                         eyelidHeight - static_cast<int16_t>(eyelidHeight * 0.6f), kBackground);
+        break;
+    case FacePreset::Sleepy:
+        display.fillRect(x, y, eyelidWidth, static_cast<int16_t>(eyelidHeight * 0.5f + closedH * 0.5f),
+                         kBackground);
+        break;
+    case FacePreset::Angry:
+    case FacePreset::Sad: {
+        int16_t h1 = y + (eyelidHeight + closedH) / 2;
+        int16_t h2 = y + closedH;
+        if (left) {
+            const int16_t tmp = h1;
+            h1                = h2;
+            h2                = tmp;
+        }
+        if (face == FacePreset::Sad) {
+            const int16_t tmp = h1;
+            h1                = h2;
+            h2                = tmp;
+        }
+        display.fillTriangle(x, y, x, h1, x + eyelidWidth, h2, kBackground);
+        display.fillTriangle(x, y, x + eyelidWidth, h2, x + eyelidWidth, y, kBackground);
+        break;
+    }
+    default:
+        if (closedH > 0) {
+            display.fillRect(x, y, eyelidWidth, closedH, kBackground);
+        }
+        break;
+    }
+}
+
+void FaceRenderer::drawSimpleMouth(int16_t cx, int16_t cy, int16_t minWidth, int16_t maxWidth, int16_t minHeight,
+                                   int16_t maxHeight, float open)
+{
+    auto& display = M5StackChan.Display();
+    const int16_t height =
+        minHeight + static_cast<int16_t>((maxHeight - minHeight) * open);
+    const int16_t width =
+        minWidth + static_cast<int16_t>((maxWidth - minWidth) * (1.0f - open));
+    const int16_t radius = height / 2;
+
+    display.fillRoundRect(cx - width / 2, cy - height / 2, width, height, radius, kFaceColor);
 }
