@@ -2,6 +2,160 @@
 
 #include <ArduinoJson.h>
 
+namespace {
+const char kRootPage[] PROGMEM = R"STACKCHAN_HTML(<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StackChan Console</title>
+<style>
+:root{color-scheme:light;--bg:#f4f7fb;--panel:#fff;--panel-2:#eef3f8;--ink:#17202a;--muted:#697586;--line:#dce4ee;--brand:#0b74de;--brand-dark:#075fb8;--ok:#12945f;--warn:#b76a00;--danger:#c2413a;--shadow:0 18px 50px rgba(20,40,70,.12)}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(135deg,#f7fafc 0%,#eaf1f8 48%,#f6f3ec 100%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+button,input{font:inherit}
+.app{display:grid;grid-template-columns:320px minmax(0,1fr);min-height:100vh}
+.side{padding:22px;background:#101722;color:#edf4fb;display:flex;flex-direction:column;gap:20px}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{width:42px;height:42px;border-radius:12px;background:linear-gradient(145deg,#2ba5ff,#20c997);display:grid;place-items:center;font-weight:800;color:#07111e}
+.brand h1{font-size:18px;line-height:1.1;margin:0}
+.brand p{margin:4px 0 0;color:#aebdca;font-size:13px}
+.connect{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:14px}
+.connect label,.field label{display:block;margin:0 0 7px;color:#6c7887;font-size:13px;font-weight:650}
+.side .connect label{color:#b9c7d4}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+input{width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);padding:10px 11px;outline:none}
+input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,116,222,.14)}
+.side input{background:#0c121c;border-color:#2a3544;color:#fff}
+.side input:focus{box-shadow:0 0 0 3px rgba(32,201,151,.16)}
+.btn{border:0;border-radius:7px;background:var(--brand);color:#fff;padding:10px 13px;font-weight:750;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--brand-dark)}
+.btn.secondary{background:#e8eef5;color:#15202b}
+.btn.secondary:hover{background:#dce6f1}
+.btn.ghost{background:transparent;color:#d8e4ef;border:1px solid #344256}
+.btn.ghost:hover{background:#1a2533}
+.nav{display:grid;gap:6px}
+.nav button{border:0;border-radius:7px;background:transparent;color:#cbd7e3;text-align:left;padding:11px 12px;cursor:pointer}
+.nav button:hover,.nav button.active{background:#1d2a3a;color:#fff}
+.sideFoot{margin-top:auto;color:#91a1b2;font-size:12px;line-height:1.45}
+.main{padding:28px}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:24px}
+.top h2{font-size:27px;margin:0 0 7px}
+.top p{margin:0;color:var(--muted)}
+.statusPill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(255,255,255,.72);border-radius:999px;padding:8px 12px;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:99px;background:#9aa7b4}
+.dot.ok{background:var(--ok)}
+.dot.warn{background:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.card{min-width:0;background:rgba(255,255,255,.9);border:1px solid rgba(220,228,238,.9);border-radius:8px;box-shadow:var(--shadow);padding:18px}
+.card.wide{grid-column:span 2}
+.card.full{grid-column:1/-1}
+.card h3{font-size:15px;margin:0 0 14px}
+.metric{display:grid;grid-template-columns:1fr auto;gap:9px;padding:10px 0;border-top:1px solid #edf1f5}
+.metric:first-of-type{border-top:0;padding-top:0}
+.metric span{color:var(--muted)}
+.metric b{font-weight:750;text-align:right}
+.actions{display:flex;flex-wrap:wrap;gap:9px}
+.action{border:1px solid var(--line);border-radius:7px;background:#fff;color:#192532;padding:10px 12px;cursor:pointer}
+.action:hover{border-color:#aebdca;background:#f8fafc}
+.action.primary{background:#122033;color:#fff;border-color:#122033}
+.stack{display:grid;gap:14px}
+.range{display:grid;grid-template-columns:62px 1fr 52px;gap:12px;align-items:center}
+.range label{color:var(--muted);font-size:13px}
+.range output{text-align:right;font-weight:750}
+input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
+.panel{display:none}
+.panel.active{display:block}
+.log{height:230px;overflow:auto;border:1px solid var(--line);background:#0d1420;color:#dbe8f5;border-radius:8px;padding:12px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}
+.json{height:320px}
+.muted{color:var(--muted);font-size:13px}
+.notice{border-left:4px solid var(--brand);background:#edf6ff;padding:12px 14px;border-radius:6px;color:#1d4e7d;font-size:13px}
+@media (max-width:1100px){.card.wide{grid-column:1/-1}.row{grid-template-columns:1fr}.row .btn{width:100%}}
+@media (max-width:900px){.app{grid-template-columns:1fr}.side{position:static}.main{padding:20px}.top{display:block}.statusPill{margin-top:14px}.card,.card.wide{grid-column:1/-1}.nav{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+<div class="brand"><div class="mark">SC</div><div><h1>StackChan</h1><p>LAN Console</p></div></div>
+<div class="connect">
+<label for="endpoint">Device endpoint</label>
+<div class="row"><input id="endpoint" placeholder="http://stackchan.local"><button class="btn" id="connectBtn">Connect</button></div>
+<p class="sideFoot" id="endpointHint">Use this page from StackChan or enter the device IP.</p>
+</div>
+<nav class="nav" aria-label="Sections">
+<button class="active" data-panel="overview">Overview</button>
+<button data-panel="test">Test controls</button>
+<button data-panel="config">Configuration</button>
+<button data-panel="raw">Raw status</button>
+</nav>
+<div class="sideFoot">API routes: /api/status, /api/face, /api/motor, /api/motion, /api/wifi</div>
+</aside>
+<main class="main">
+<div class="top">
+<div><h2 id="pageTitle">Overview</h2><p>Connect, test expressions and motion, then update WiFi settings from one browser page.</p></div>
+<div class="statusPill"><span class="dot" id="connDot"></span><span id="connText">Not connected</span></div>
+</div>
+<section class="panel active" id="overview">
+<div class="grid">
+<div class="card"><h3>Firmware</h3><div class="metric"><span>Name</span><b id="fwName">-</b></div><div class="metric"><span>Version</span><b id="fwVersion">-</b></div><div class="metric"><span>Uptime</span><b id="uptime">-</b></div></div>
+<div class="card"><h3>Network</h3><div class="metric"><span>Mode</span><b id="wifiMode">-</b></div><div class="metric"><span>SSID</span><b id="wifiSsid">-</b></div><div class="metric"><span>IP</span><b id="wifiIp">-</b></div><div class="metric"><span>RSSI</span><b id="wifiRssi">-</b></div></div>
+<div class="card"><h3>Current State</h3><div class="metric"><span>Face</span><b id="faceState">-</b></div><div class="metric"><span>Pan</span><b id="panState">-</b></div><div class="metric"><span>Tilt</span><b id="tiltState">-</b></div><div class="metric"><span>Moving</span><b id="movingState">-</b></div></div>
+<div class="card full"><h3>Quick Actions</h3><div class="actions"><button class="action primary" data-motion="center">Center</button><button class="action" data-face="happy">Happy face</button><button class="action" data-face="neutral">Neutral face</button><button class="action" id="refreshBtn">Refresh status</button></div></div>
+</div>
+</section>
+<section class="panel" id="test">
+<div class="grid">
+<div class="card wide"><h3>Motor</h3><div class="stack"><div class="range"><label for="pan">Pan</label><input id="pan" type="range" min="-120" max="120" value="0"><output id="panOut">0</output></div><div class="range"><label for="tilt">Tilt</label><input id="tilt" type="range" min="5" max="85" value="45"><output id="tiltOut">45</output></div><div class="range"><label for="speed">Speed</label><input id="speed" type="range" min="50" max="600" value="300"><output id="speedOut">300</output></div><div class="actions"><button class="btn" id="moveBtn">Move motor</button><button class="btn secondary" id="centerBtn">Center</button></div></div></div>
+<div class="card"><h3>Motions</h3><div class="actions"><button class="action" data-motion="nod">Nod</button><button class="action" data-motion="shake">Shake</button><button class="action" data-motion="center">Center</button></div><p class="muted">Motion commands are rejected while a sequence is already running.</p></div>
+<div class="card full"><h3>Faces</h3><div class="actions"><button class="action" data-face="neutral">Neutral</button><button class="action" data-face="happy">Happy</button><button class="action" data-face="sad">Sad</button><button class="action" data-face="angry">Angry</button><button class="action" data-face="sleepy">Sleepy</button><button class="action" data-face="surprised">Surprised</button></div></div>
+</div>
+</section>
+<section class="panel" id="config">
+<div class="grid">
+<div class="card wide"><h3>WiFi Setup</h3><div class="stack"><div class="notice">Saving WiFi credentials makes StackChan reconnect. Watch the device screen for the new IP address.</div><div class="field"><label for="ssid">SSID</label><input id="ssid" maxlength="32" autocomplete="off"></div><div class="field"><label for="password">Password</label><input id="password" type="password" maxlength="64"></div><div><button class="btn" id="wifiBtn">Save WiFi</button></div></div></div>
+<div class="card"><h3>Setup AP</h3><div class="metric"><span>SSID</span><b id="apSsid">-</b></div><div class="metric"><span>IP</span><b id="apIp">-</b></div><p class="muted">Use the setup AP if the device is not yet on your LAN.</p></div>
+</div>
+</section>
+<section class="panel" id="raw">
+<div class="grid"><div class="card full"><h3>Raw JSON</h3><pre class="log json" id="rawJson">{}</pre></div><div class="card full"><h3>Command Log</h3><pre class="log" id="log"></pre></div></div>
+</section>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const nav=[...document.querySelectorAll(".nav button")];
+const endpoint=$("endpoint");
+const logEl=$("log");
+const state={base:"",timer:null};
+function defaultBase(){return location.protocol.startsWith("http")?location.origin:"";}
+endpoint.value=defaultBase();
+function log(msg,data){const time=new Date().toLocaleTimeString();let line="["+time+"] "+msg;if(data)line+=" "+JSON.stringify(data);logEl.textContent=line+"\n"+logEl.textContent;}
+function baseUrl(){let value=endpoint.value.trim();if(!value)value=defaultBase();if(value&&!/^https?:\/\//i.test(value))value="http://"+value;return value.replace(/\/+$/,"");}
+async function api(path,opts={}){const res=await fetch(baseUrl()+path,{headers:{"Content-Type":"application/json"},...opts});let data=null;try{data=await res.json();}catch(e){data={ok:false,message:"Non-JSON response"};}if(!res.ok)throw data;return data;}
+function fmtMs(ms){if(!ms&&ms!==0)return "-";const s=Math.floor(ms/1000);const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);return h+"h "+m+"m "+(s%60)+"s";}
+function text(id,value){$(id).textContent=(value===undefined||value===null||value==="")?"-":value;}
+function setConnected(ok,msg){$("connDot").className="dot "+(ok?"ok":"warn");$("connText").textContent=msg;}
+function renderStatus(d){text("fwName",d.firmware&&d.firmware.name);text("fwVersion",d.firmware&&d.firmware.version);text("uptime",fmtMs(d.firmware&&d.firmware.uptime_ms));text("wifiMode",d.wifi&&d.wifi.mode);text("wifiSsid",d.wifi&&d.wifi.ssid);text("wifiIp",d.wifi&&d.wifi.ip);text("wifiRssi",d.wifi&&d.wifi.rssi);text("faceState",d.face&&d.face.current);text("panState",d.motor?d.motor.pan+" deg":"-");text("tiltState",d.motor?d.motor.tilt+" deg":"-");text("movingState",d.motor&&d.motor.moving?"yes":"no");text("apSsid",d.wifi&&d.wifi.setup_ap_ssid);text("apIp",d.wifi&&d.wifi.setup_ap_ip);$("rawJson").textContent=JSON.stringify(d,null,2);if(d.motor){$("pan").value=Math.round(d.motor.pan);$("tilt").value=Math.round(d.motor.tilt);syncRanges();}setConnected(true,d.wifi&&d.wifi.connected?"LAN connected to "+(d.wifi.ip||baseUrl()):"API reachable in "+((d.wifi&&d.wifi.mode)||"device")+" mode");}
+async function refresh(){try{const d=await api("/api/status");renderStatus(d);log("status ok");return d;}catch(e){setConnected(false,e.message||e.error||"Connection failed");log("status failed",e);throw e;}}
+function startPolling(){clearInterval(state.timer);state.timer=setInterval(()=>refresh().catch(()=>{}),5000);}
+function syncRanges(){["pan","tilt","speed"].forEach(id=>$(id+"Out").textContent=$(id).value);}
+nav.forEach(btn=>btn.addEventListener("click",()=>{nav.forEach(b=>b.classList.remove("active"));btn.classList.add("active");document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));$(btn.dataset.panel).classList.add("active");$("pageTitle").textContent=btn.textContent;}));
+["pan","tilt","speed"].forEach(id=>$(id).addEventListener("input",syncRanges));
+document.querySelectorAll("[data-face]").forEach(btn=>btn.addEventListener("click",async()=>{try{const d=await api("/api/face",{method:"POST",body:JSON.stringify({face:btn.dataset.face})});log("face set",d);refresh().catch(()=>{});}catch(e){log("face failed",e);}}));
+document.querySelectorAll("[data-motion]").forEach(btn=>btn.addEventListener("click",async()=>{try{const d=await api("/api/motion",{method:"POST",body:JSON.stringify({motion:btn.dataset.motion})});log("motion started",d);setTimeout(()=>refresh().catch(()=>{}),250);}catch(e){log("motion failed",e);}}));
+$("connectBtn").addEventListener("click",()=>refresh().then(startPolling).catch(()=>{}));
+$("refreshBtn").addEventListener("click",()=>refresh().catch(()=>{}));
+$("moveBtn").addEventListener("click",async()=>{try{const body={pan:+$("pan").value,tilt:+$("tilt").value,speed:+$("speed").value};const d=await api("/api/motor",{method:"POST",body:JSON.stringify(body)});log("motor moved",d);refresh().catch(()=>{});}catch(e){log("motor failed",e);}});
+$("centerBtn").addEventListener("click",async()=>{try{const d=await api("/api/motor",{method:"POST",body:JSON.stringify({pan:0,tilt:45,speed:+$("speed").value})});log("motor centered",d);refresh().catch(()=>{});}catch(e){log("center failed",e);}});
+$("wifiBtn").addEventListener("click",async()=>{try{const body={ssid:$("ssid").value,password:$("password").value};const d=await api("/api/wifi",{method:"POST",body:JSON.stringify(body)});log("wifi saved",d);setConnected(false,"Reconnecting");}catch(e){log("wifi failed",e);}});
+syncRanges();
+if(endpoint.value)refresh().then(startPolling).catch(()=>{});else log("enter device endpoint");
+</script>
+</body>
+</html>)STACKCHAN_HTML";
+}  // namespace
+
 void HttpApi::begin(DeviceConfig& config, StackChanWifiManager& wifiManager, MotionController& motionController,
                     FaceRenderer& faceRenderer, DisplayStatus& displayStatus)
 {
@@ -22,12 +176,19 @@ void HttpApi::loop()
 
 void HttpApi::registerRoutes()
 {
+    server_.enableCORS(true);
     server_.on("/", HTTP_GET, [this]() { handleRoot(); });
+    server_.on("/", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/status", HTTP_GET, [this]() { handleStatus(); });
+    server_.on("/api/status", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/face", HTTP_POST, [this]() { handleFace(); });
+    server_.on("/api/face", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/motor", HTTP_POST, [this]() { handleMotor(); });
+    server_.on("/api/motor", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/motion", HTTP_POST, [this]() { handleMotion(); });
+    server_.on("/api/motion", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/wifi", HTTP_POST, [this]() { handleWifi(); });
+    server_.on("/api/wifi", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.onNotFound([this]() { handleNotFound(); });
 }
 
@@ -172,24 +333,15 @@ void HttpApi::handleWifi()
 
 void HttpApi::handleRoot()
 {
-    const auto wifi = wifiManager_->snapshot();
-    String html =
-        "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' "
-        "content='width=device-width,initial-scale=1'><title>StackChan Setup</title>"
-        "<style>body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;margin:28px;line-height:1.4}"
-        "input,button{font-size:16px;padding:10px;margin:6px 0;width:100%;box-sizing:border-box}"
-        "button{background:#0b74de;color:white;border:0;border-radius:6px}</style></head><body>";
-    html += "<h1>StackChan WiFi Setup</h1>";
-    if (wifi.connected) {
-        html += "<p>Connected to <b>" + wifi.ssid + "</b><br>IP: <b>" + wifi.ip + "</b></p>";
-    } else {
-        html += "<p>Connect StackChan to your WiFi network.</p>";
-    }
-    html +=
-        "<form method='post' action='/api/wifi'><label>SSID</label><input name='ssid' maxlength='32' required>"
-        "<label>Password</label><input name='password' type='password' maxlength='64'>"
-        "<button type='submit'>Save WiFi</button></form><p><a href='/api/status'>View JSON status</a></p></body></html>";
-    server_.send(200, "text/html", html);
+    server_.send_P(200, "text/html", kRootPage);
+}
+
+void HttpApi::handleOptions()
+{
+    server_.sendHeader("Access-Control-Allow-Origin", "*");
+    server_.sendHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+    server_.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+    server_.send(204);
 }
 
 void HttpApi::handleNotFound()

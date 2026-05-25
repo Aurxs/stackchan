@@ -31,6 +31,7 @@ private:
     void handleMotion();
     void handleWifi();
     void handleRoot();
+    void handleOptions();
     void handleNotFound();
 
     bool parseJsonBody(JsonDocument& doc);
