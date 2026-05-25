@@ -24,6 +24,20 @@ pio run
 pio run -t upload
 ```
 
+## Development WiFi Preset
+
+Create a local `wifi.dev.json` from `wifi.dev.example.json` to inject a WiFi preset during development builds.
+
+```json
+{
+  "ssid": "YOUR_2G_WIFI",
+  "password": "YOUR_PASSWORD",
+  "force": true
+}
+```
+
+When `force` is `true`, the firmware overwrites the saved NVS WiFi credentials on boot. Set it to `false` after the device has saved the desired network, or remove `wifi.dev.json` for production builds. The real `wifi.dev.json` file is ignored by git.
+
 ## API Examples
 
 ```sh
@@ -33,4 +47,3 @@ curl -H 'Content-Type: application/json' -d '{"pan":0,"tilt":45,"speed":300}' ht
 curl -H 'Content-Type: application/json' -d '{"motion":"shake"}' http://DEVICE_IP/api/motion
 curl -H 'Content-Type: application/json' -d '{"ssid":"YOUR_2G_WIFI","password":"YOUR_PASSWORD"}' http://DEVICE_IP/api/wifi
 ```
-
