@@ -55,6 +55,18 @@ input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,116,222,.14)}
 .metric:first-of-type{border-top:0;padding-top:0}
 .metric span{color:var(--muted)}
 .metric b{font-weight:750;text-align:right}
+.apiItem{border-top:1px solid #edf1f5}
+.apiItem:first-of-type{border-top:0}
+.apiItem summary{display:grid;grid-template-columns:1fr auto;gap:9px;padding:10px 0;cursor:pointer;list-style:none}
+.apiItem summary::-webkit-details-marker{display:none}
+.apiItem summary span{color:var(--muted)}
+.apiItem summary b{font-weight:750;text-align:right}
+.apiItem summary span:before{content:"+";display:inline-block;width:18px;color:var(--brand);font-weight:850}
+.apiItem[open] summary span:before{content:"-"}
+.apiParams{display:grid;gap:8px;padding:0 0 12px 18px;color:var(--muted);font-size:13px}
+.apiParams code{color:#192532;background:#eef3f8;border:1px solid var(--line);border-radius:5px;padding:2px 5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.apiParams .metric{padding:7px 0;grid-template-columns:minmax(0,130px) minmax(0,1fr)}
+.apiParams .metric b{text-align:left;font-weight:650}
 .actions{display:flex;flex-wrap:wrap;gap:9px}
 .action{border:1px solid var(--line);border-radius:7px;background:#fff;color:#192532;padding:10px 12px;cursor:pointer}
 .action:hover{border-color:#aebdca;background:#f8fafc}
@@ -101,7 +113,13 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 <div class="card"><h3>Firmware</h3><div class="metric"><span>Name</span><b id="fwName">-</b></div><div class="metric"><span>Version</span><b id="fwVersion">-</b></div><div class="metric"><span>Uptime</span><b id="uptime">-</b></div></div>
 <div class="card"><h3>Network</h3><div class="metric"><span>Mode</span><b id="wifiMode">-</b></div><div class="metric"><span>SSID</span><b id="wifiSsid">-</b></div><div class="metric"><span>IP</span><b id="wifiIp">-</b></div><div class="metric"><span>RSSI</span><b id="wifiRssi">-</b></div></div>
 <div class="card"><h3>Current State</h3><div class="metric"><span>Face</span><b id="faceState">-</b></div><div class="metric"><span>Pan</span><b id="panState">-</b></div><div class="metric"><span>Tilt</span><b id="tiltState">-</b></div><div class="metric"><span>Moving</span><b id="movingState">-</b></div></div>
-<div class="card full"><h3>Quick Actions</h3><div class="actions"><button class="action primary" data-motion="center">Center</button><button class="action" data-face="happy">Happy face</button><button class="action" data-face="neutral">Neutral face</button><button class="action" id="refreshBtn">Refresh status</button></div></div>
+<div class="card full"><h3>Available APIs</h3>
+<details class="apiItem"><summary><span>Status</span><b>GET /api/status</b></summary><div class="apiParams"><div class="metric"><span>Parameters</span><b>None</b></div><div class="metric"><span>Returns</span><b>Firmware, WiFi, face and motor state</b></div></div></details>
+<details class="apiItem"><summary><span>Face</span><b>POST /api/face</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"face":"happy"}</code></b></div><div class="metric"><span>face</span><b>neutral, happy, sad, angry, sleepy, surprised</b></div></div></details>
+<details class="apiItem"><summary><span>Motor</span><b>POST /api/motor</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"pan":0,"tilt":45,"speed":300}</code></b></div><div class="metric"><span>pan</span><b>Required integer degrees</b></div><div class="metric"><span>tilt</span><b>Required integer degrees</b></div><div class="metric"><span>speed</span><b>Optional integer, default motion speed</b></div></div></details>
+<details class="apiItem"><summary><span>Motion</span><b>POST /api/motion</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"motion":"nod"}</code></b></div><div class="metric"><span>motion</span><b>nod, shake, center</b></div></div></details>
+<details class="apiItem"><summary><span>WiFi</span><b>POST /api/wifi</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"ssid":"Network","password":"secret"}</code></b></div><div class="metric"><span>ssid</span><b>Required WiFi network name</b></div><div class="metric"><span>password</span><b>Optional for open networks</b></div><div class="metric"><span>Also accepts</span><b>Form fields ssid and password</b></div></div></details>
+</div>
 </div>
 </section>
 <section class="panel" id="test">
@@ -145,7 +163,6 @@ nav.forEach(btn=>btn.addEventListener("click",()=>{nav.forEach(b=>b.classList.re
 document.querySelectorAll("[data-face]").forEach(btn=>btn.addEventListener("click",async()=>{try{const d=await api("/api/face",{method:"POST",body:JSON.stringify({face:btn.dataset.face})});log("face set",d);refresh().catch(()=>{});}catch(e){log("face failed",e);}}));
 document.querySelectorAll("[data-motion]").forEach(btn=>btn.addEventListener("click",async()=>{try{const d=await api("/api/motion",{method:"POST",body:JSON.stringify({motion:btn.dataset.motion})});log("motion started",d);setTimeout(()=>refresh().catch(()=>{}),250);}catch(e){log("motion failed",e);}}));
 $("connectBtn").addEventListener("click",()=>refresh().then(startPolling).catch(()=>{}));
-$("refreshBtn").addEventListener("click",()=>refresh().catch(()=>{}));
 $("moveBtn").addEventListener("click",async()=>{try{const body={pan:+$("pan").value,tilt:+$("tilt").value,speed:+$("speed").value};const d=await api("/api/motor",{method:"POST",body:JSON.stringify(body)});log("motor moved",d);refresh().catch(()=>{});}catch(e){log("motor failed",e);}});
 $("centerBtn").addEventListener("click",async()=>{try{const d=await api("/api/motor",{method:"POST",body:JSON.stringify({pan:0,tilt:45,speed:+$("speed").value})});log("motor centered",d);refresh().catch(()=>{});}catch(e){log("center failed",e);}});
 $("wifiBtn").addEventListener("click",async()=>{try{const body={ssid:$("ssid").value,password:$("password").value};const d=await api("/api/wifi",{method:"POST",body:JSON.stringify(body)});log("wifi saved",d);setConnected(false,"Reconnecting");}catch(e){log("wifi failed",e);}});
