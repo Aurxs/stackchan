@@ -47,7 +47,7 @@ private:
     void handleOptions();
     void handleNotFound();
 
-    bool parseJsonBody(JsonDocument& doc);
+    bool parseJsonBody(JsonDocument& doc, String& error);
     void sendJson(JsonDocument& doc, int status = 200);
     void sendError(int status, const String& code, const String& message);
 };

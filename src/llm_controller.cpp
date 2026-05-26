@@ -156,14 +156,36 @@ void LlmController::begin(DeviceConfig& config, TtsController& ttsController, Di
     if (!mutex_) {
         mutex_ = xSemaphoreCreateMutex();
     }
+    if (!mutex_) {
+        initError_ = "llm_mutex_failed";
+        Serial.printf("[llm] init failed: %s\n", initError_.c_str());
+        return;
+    }
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    ready_ = false;
+    initError_ = "";
+    xSemaphoreGive(mutex_);
     setState(State::Idle);
     if (!workerTask_) {
-        xTaskCreatePinnedToCore(workerThunk, "llm", 12288, this, 2, &workerTask_, 1);
+        if (xTaskCreatePinnedToCore(workerThunk, "llm", 12288, this, 2, &workerTask_, 1) != pdPASS) {
+            workerTask_ = nullptr;
+            setInitError("llm_worker_task_failed");
+            return;
+        }
     }
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    ready_ = true;
+    initError_ = "";
+    lastError_ = "";
+    updatedMs_ = millis();
+    xSemaphoreGive(mutex_);
 }
 
 bool LlmController::chat(const LlmChatRequest& request, String& error)
 {
+    if (!ensureReady(error)) {
+        return false;
+    }
     String message = request.message;
     message.trim();
     if (message.isEmpty()) {
@@ -222,12 +244,20 @@ bool LlmController::chat(const LlmChatRequest& request, String& error)
         displayStatus_->showMessage("LLM", "Thinking...", 1800);
     }
 
+    if (!workerTask_) {
+        setInitError("llm_worker_task_failed");
+        error = "llm_not_ready";
+        return false;
+    }
     xTaskNotifyGive(workerTask_);
     return true;
 }
 
 bool LlmController::stop(String& error)
 {
+    if (!ensureReady(error)) {
+        return false;
+    }
     if (!isBusy()) {
         error = "llm_idle";
         return false;
@@ -238,6 +268,12 @@ bool LlmController::stop(String& error)
 
 LlmStatus LlmController::status() const
 {
+    if (!mutex_) {
+        LlmStatus result;
+        result.state = "error";
+        result.lastError = initError_.isEmpty() ? "llm_not_ready" : initError_;
+        return result;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     const LlmStatus result = snapshotLocked();
     xSemaphoreGive(mutex_);
@@ -246,6 +282,10 @@ LlmStatus LlmController::status() const
 
 bool LlmController::isBusy() const
 {
+    String ignored;
+    if (!ensureReady(ignored)) {
+        return false;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     const bool busy = state_ == State::Streaming || state_ == State::Stopping;
     xSemaphoreGive(mutex_);
@@ -534,6 +574,9 @@ void LlmController::appendPartial(const String& text)
 
 void LlmController::requestStop()
 {
+    if (!mutex_) {
+        return;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     stopRequested_ = true;
     pendingSentence_ = "";
@@ -548,14 +591,52 @@ void LlmController::requestStop()
 
 bool LlmController::shouldStop() const
 {
+    if (!mutex_) {
+        return true;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     const bool stop = stopRequested_;
     xSemaphoreGive(mutex_);
     return stop;
 }
 
+bool LlmController::ensureReady(String& error) const
+{
+    if (!mutex_) {
+        error = "llm_not_ready";
+        return false;
+    }
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    const bool ready = ready_;
+    xSemaphoreGive(mutex_);
+    if (!ready) {
+        error = "llm_not_ready";
+        return false;
+    }
+    return true;
+}
+
+void LlmController::setInitError(const String& error)
+{
+    if (mutex_) {
+        xSemaphoreTake(mutex_, portMAX_DELAY);
+        ready_ = false;
+        initError_ = error;
+        lastError_ = error;
+        state_ = State::Error;
+        updatedMs_ = millis();
+        xSemaphoreGive(mutex_);
+    } else {
+        initError_ = error;
+    }
+    Serial.printf("[llm] init failed: %s\n", error.c_str());
+}
+
 void LlmController::setState(State state)
 {
+    if (!mutex_) {
+        return;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     state_ = state;
     if (state == State::Idle || state == State::Done) {
@@ -567,6 +648,11 @@ void LlmController::setState(State state)
 
 void LlmController::setError(const String& error)
 {
+    if (!mutex_) {
+        initError_ = error;
+        Serial.printf("[llm] error: %s\n", error.c_str());
+        return;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     lastError_ = error;
     state_ = State::Error;

@@ -76,6 +76,7 @@ constexpr EventBits_t kWsConnected = BIT0;
 constexpr EventBits_t kWsTurnEnd = BIT1;
 constexpr EventBits_t kWsError = BIT2;
 constexpr EventBits_t kWsDisconnected = BIT3;
+constexpr size_t kMaxWsFrameBytes = 64 * 1024;
 
 class MemoryAudioFileSource : public AudioFileSource {
 public:
@@ -539,6 +540,13 @@ void websocketEventHandler(void* arg, esp_event_base_t, int32_t eventId, void* e
             ctx->frame.clear();
             ctx->frameOp = data->op_code;
         }
+        if (data->payload_len > kMaxWsFrameBytes ||
+            ctx->frame.size() + static_cast<size_t>(data->data_len) > kMaxWsFrameBytes) {
+            ctx->frame.clear();
+            ctx->controller->setError("frame_too_large");
+            xEventGroupSetBits(ctx->events, kWsError);
+            break;
+        }
         ctx->frame.insert(ctx->frame.end(), data->data_ptr, data->data_ptr + data->data_len);
         if (data->payload_offset + data->data_len >= data->payload_len) {
             processWsFrame(ctx, ctx->frameOp, ctx->frame.data(), ctx->frame.size());
@@ -594,19 +602,55 @@ void TtsController::begin()
     if (!mutex_) {
         mutex_ = xSemaphoreCreateMutex();
     }
+    if (!mutex_) {
+        initError_ = "tts_mutex_failed";
+        Serial.printf("[tts] init failed: %s\n", initError_.c_str());
+        return;
+    }
+    if (!websocketMutex_) {
+        websocketMutex_ = xSemaphoreCreateMutex();
+    }
+    if (!websocketMutex_) {
+        setInitError("tts_websocket_mutex_failed");
+        return;
+    }
+
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    ready_ = false;
+    initError_ = "";
+    xSemaphoreGive(mutex_);
+
     M5.Speaker.setVolume(kSpeakerVolume);
     M5.Speaker.begin();
     setState(State::Idle);
     if (!synthTask_) {
-        xTaskCreatePinnedToCore(synthThunk, "tts_synth", 12288, this, 3, &synthTask_, 1);
+        if (xTaskCreatePinnedToCore(synthThunk, "tts_synth", 12288, this, 3, &synthTask_, 1) != pdPASS) {
+            synthTask_ = nullptr;
+            setInitError("tts_synth_task_failed");
+            return;
+        }
     }
     if (!playTask_) {
-        xTaskCreatePinnedToCore(playThunk, "tts_play", 8192, this, 3, &playTask_, 1);
+        if (xTaskCreatePinnedToCore(playThunk, "tts_play", 8192, this, 3, &playTask_, 1) != pdPASS) {
+            playTask_ = nullptr;
+            setInitError("tts_play_task_failed");
+            return;
+        }
     }
+
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    ready_ = true;
+    initError_ = "";
+    lastError_ = "";
+    updatedMs_ = millis();
+    xSemaphoreGive(mutex_);
 }
 
 bool TtsController::speak(const TtsRequest& request, String& error)
 {
+    if (!ensureReady(error)) {
+        return false;
+    }
     if (!validateRequest(request, error)) {
         return false;
     }
@@ -650,6 +694,9 @@ bool TtsController::speak(const TtsRequest& request, String& error)
 
 bool TtsController::enqueue(const TtsRequest& request, String& error, uint32_t timeoutMs)
 {
+    if (!ensureReady(error)) {
+        return false;
+    }
     if (!validateRequest(request, error)) {
         return false;
     }
@@ -665,6 +712,9 @@ bool TtsController::enqueue(const TtsRequest& request, String& error, uint32_t t
         const bool ok = enqueueLocked(request, error);
         xSemaphoreGive(mutex_);
         if (ok) {
+            if (synthTask_) {
+                xTaskNotifyGive(synthTask_);
+            }
             return true;
         }
         if (error != "text_queue_full" || timeoutMs == 0 || millis() - start >= timeoutMs) {
@@ -676,6 +726,9 @@ bool TtsController::enqueue(const TtsRequest& request, String& error, uint32_t t
 
 bool TtsController::stop(String& error)
 {
+    if (!ensureReady(error)) {
+        return false;
+    }
     if (!isBusy()) {
         error = "tts_idle";
         return false;
@@ -686,6 +739,12 @@ bool TtsController::stop(String& error)
 
 TtsStatus TtsController::status() const
 {
+    if (!mutex_) {
+        TtsStatus result;
+        result.state = "error";
+        result.lastError = initError_.isEmpty() ? "tts_not_ready" : initError_;
+        return result;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     const TtsStatus result = snapshotLocked();
     xSemaphoreGive(mutex_);
@@ -694,6 +753,10 @@ TtsStatus TtsController::status() const
 
 bool TtsController::isBusy() const
 {
+    String ignored;
+    if (!ensureReady(ignored)) {
+        return false;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     const bool busy = synthesizing_ || playing_ || textQueue_.size() > 0 || audioQueueCount_ > 0;
     xSemaphoreGive(mutex_);
@@ -713,6 +776,11 @@ void TtsController::playThunk(void* arg)
 void TtsController::synthLoop()
 {
     while (true) {
+        String readyError;
+        if (!ensureReady(readyError)) {
+            delay(100);
+            continue;
+        }
         if (shouldStop()) {
             delay(20);
             continue;
@@ -720,7 +788,7 @@ void TtsController::synthLoop()
 
         TtsRequest request;
         if (!popTextRequest(request)) {
-            delay(20);
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100));
             continue;
         }
 
@@ -784,6 +852,11 @@ void TtsController::synthLoop()
 void TtsController::playLoop()
 {
     while (true) {
+        String readyError;
+        if (!ensureReady(readyError)) {
+            delay(100);
+            continue;
+        }
         AudioQueueItem item;
         if (!popAudioItem(item)) {
             if (!isBusy()) {
@@ -863,9 +936,9 @@ bool TtsController::synthesize(const TtsRequest& request, String& error)
         return false;
     }
 
-    xSemaphoreTake(mutex_, portMAX_DELAY);
+    xSemaphoreTake(websocketMutex_, portMAX_DELAY);
     websocketClient_ = client;
-    xSemaphoreGive(mutex_);
+    xSemaphoreGive(websocketMutex_);
 
     esp_websocket_register_events(client, WEBSOCKET_EVENT_ANY, websocketEventHandler, &context);
     if (esp_websocket_client_start(client) != ESP_OK) {
@@ -904,17 +977,16 @@ bool TtsController::synthesize(const TtsRequest& request, String& error)
         }
     }
 
+    xSemaphoreTake(websocketMutex_, portMAX_DELAY);
+    if (websocketClient_ == client) {
+        websocketClient_ = nullptr;
+    }
     if (esp_websocket_client_is_connected(client)) {
         esp_websocket_client_close(client, pdMS_TO_TICKS(1000));
     }
     esp_websocket_client_stop(client);
     esp_websocket_client_destroy(client);
-
-    xSemaphoreTake(mutex_, portMAX_DELAY);
-    if (websocketClient_ == client) {
-        websocketClient_ = nullptr;
-    }
-    xSemaphoreGive(mutex_);
+    xSemaphoreGive(websocketMutex_);
 
     vEventGroupDelete(events);
     return error.isEmpty();
@@ -964,11 +1036,9 @@ bool TtsController::playMp3(const uint8_t* data, size_t size, String& error)
 
 void TtsController::requestStop()
 {
-    void* client = nullptr;
     xSemaphoreTake(mutex_, portMAX_DELAY);
     stopRequested_ = true;
     clearQueuesLocked();
-    client = websocketClient_;
     if (state_ != State::Idle && state_ != State::Error) {
         state_ = State::Stopping;
         updatedMs_ = millis();
@@ -976,8 +1046,12 @@ void TtsController::requestStop()
     xSemaphoreGive(mutex_);
 
     M5.Speaker.stop(kSpeakerChannel);
-    if (client) {
-        esp_websocket_client_stop(static_cast<esp_websocket_client_handle_t>(client));
+    if (websocketMutex_) {
+        xSemaphoreTake(websocketMutex_, portMAX_DELAY);
+        if (websocketClient_) {
+            esp_websocket_client_stop(static_cast<esp_websocket_client_handle_t>(websocketClient_));
+        }
+        xSemaphoreGive(websocketMutex_);
     }
     releaseAudioBuffer();
 }
@@ -1072,6 +1146,38 @@ void TtsController::clearQueuesLocked()
     audioQueueCount_ = 0;
 }
 
+bool TtsController::ensureReady(String& error) const
+{
+    if (!mutex_) {
+        error = "tts_not_ready";
+        return false;
+    }
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    const bool ready = ready_;
+    xSemaphoreGive(mutex_);
+    if (!ready) {
+        error = "tts_not_ready";
+        return false;
+    }
+    return true;
+}
+
+void TtsController::setInitError(const String& error)
+{
+    if (mutex_) {
+        xSemaphoreTake(mutex_, portMAX_DELAY);
+        ready_ = false;
+        initError_ = error;
+        lastError_ = error;
+        state_ = State::Error;
+        updatedMs_ = millis();
+        xSemaphoreGive(mutex_);
+    } else {
+        initError_ = error;
+    }
+    Serial.printf("[tts] init failed: %s\n", error.c_str());
+}
+
 bool TtsController::validateRequest(const TtsRequest& request, String& error) const
 {
     if (request.text.isEmpty()) {
@@ -1116,6 +1222,9 @@ bool TtsController::waitUntilIdle(uint32_t timeoutMs) const
 
 bool TtsController::shouldStop() const
 {
+    if (!mutex_) {
+        return true;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     const bool stop = stopRequested_;
     xSemaphoreGive(mutex_);
@@ -1127,9 +1236,13 @@ bool TtsController::appendAudioData(const uint8_t* data, size_t len, String& err
     if (!data || len == 0) {
         return true;
     }
+    if (!mutex_) {
+        error = "tts_not_ready";
+        return false;
+    }
 
     xSemaphoreTake(mutex_, portMAX_DELAY);
-    if (audioSize_ + len > kMaxAudioBytes) {
+    if (len > kMaxAudioBytes - audioSize_) {
         xSemaphoreGive(mutex_);
         error = "audio_too_large";
         return false;
@@ -1144,7 +1257,7 @@ bool TtsController::appendAudioData(const uint8_t* data, size_t len, String& err
 
         uint8_t* next = static_cast<uint8_t*>(
             heap_caps_realloc(audioData_, nextCapacity, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-        if (!next) {
+        if (!next && nextCapacity <= kMaxInternalAudioFallbackBytes) {
             next = static_cast<uint8_t*>(heap_caps_realloc(audioData_, nextCapacity, MALLOC_CAP_8BIT));
         }
         if (!next) {
@@ -1165,6 +1278,9 @@ bool TtsController::appendAudioData(const uint8_t* data, size_t len, String& err
 
 void TtsController::resetAudioBuffer()
 {
+    if (!mutex_) {
+        return;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     audioSize_ = 0;
     xSemaphoreGive(mutex_);
@@ -1172,6 +1288,9 @@ void TtsController::resetAudioBuffer()
 
 void TtsController::releaseAudioBuffer()
 {
+    if (!mutex_) {
+        return;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     if (audioData_) {
         heap_caps_free(audioData_);
@@ -1184,6 +1303,9 @@ void TtsController::releaseAudioBuffer()
 
 void TtsController::setState(State state)
 {
+    if (!mutex_) {
+        return;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     state_ = state;
     updatedMs_ = millis();
@@ -1195,6 +1317,11 @@ void TtsController::setState(State state)
 
 void TtsController::setError(const String& error)
 {
+    if (!mutex_) {
+        initError_ = error;
+        Serial.printf("[tts] error: %s\n", error.c_str());
+        return;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     lastError_ = error;
     state_ = State::Error;

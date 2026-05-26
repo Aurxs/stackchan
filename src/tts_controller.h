@@ -60,16 +60,20 @@ private:
     static constexpr size_t kMaxRequestTextBytes = 2048;
     static constexpr size_t kMaxTextQueueBytes = 32 * 1024;
     static constexpr size_t kMaxAudioBytes = 768 * 1024;
+    static constexpr size_t kMaxInternalAudioFallbackBytes = 64 * 1024;
     static constexpr size_t kMaxAudioQueueItems = 2;
-    static constexpr uint32_t kMinSynthesisIntervalMs = 1200;
+    static constexpr uint32_t kMinSynthesisIntervalMs = 300;
     static constexpr uint8_t kSpeakerChannel = 0;
 
     mutable SemaphoreHandle_t mutex_ = nullptr;
+    mutable SemaphoreHandle_t websocketMutex_ = nullptr;
     TaskHandle_t synthTask_          = nullptr;
     TaskHandle_t playTask_           = nullptr;
     State state_                     = State::Idle;
     TtsRequest activeRequest_;
     String lastError_;
+    String initError_;
+    bool ready_ = false;
     bool stopRequested_ = false;
     bool synthesizing_ = false;
     bool playing_ = false;
@@ -99,6 +103,8 @@ private:
     bool popAudioItem(AudioQueueItem& item);
     void clearQueuesLocked();
 
+    bool ensureReady(String& error) const;
+    void setInitError(const String& error);
     bool validateRequest(const TtsRequest& request, String& error) const;
     bool waitUntilIdle(uint32_t timeoutMs) const;
     bool shouldStop() const;

@@ -62,6 +62,8 @@ private:
     String partialText_;
     String pendingSentence_;
     String lastError_;
+    String initError_;
+    bool ready_ = false;
     bool stopRequested_ = false;
     uint32_t updatedMs_ = 0;
     uint32_t queuedCount_ = 0;
@@ -76,6 +78,8 @@ private:
     void appendPartial(const String& text);
     void requestStop();
     bool shouldStop() const;
+    bool ensureReady(String& error) const;
+    void setInitError(const String& error);
     void setState(State state);
     void setError(const String& error);
     LlmStatus snapshotLocked() const;

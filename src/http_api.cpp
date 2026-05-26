@@ -3,6 +3,8 @@
 #include <ArduinoJson.h>
 
 namespace {
+constexpr size_t kMaxJsonBodyBytes = 4096;
+
 const char kRootPage[] PROGMEM = R"STACKCHAN_HTML(<!doctype html>
 <html lang="en">
 <head>
@@ -320,8 +322,10 @@ void HttpApi::handleStatus()
 void HttpApi::handleFace()
 {
     JsonDocument body;
-    if (!parseJsonBody(body)) {
-        sendError(400, "invalid_json", "Request body must be JSON");
+    String parseError;
+    if (!parseJsonBody(body, parseError)) {
+        sendError(parseError == "body_too_large" ? 413 : 400, parseError.isEmpty() ? "invalid_json" : parseError,
+                  parseError == "body_too_large" ? "Request body is too large" : "Request body must be JSON");
         return;
     }
 
@@ -341,8 +345,10 @@ void HttpApi::handleFace()
 void HttpApi::handleMotor()
 {
     JsonDocument body;
-    if (!parseJsonBody(body)) {
-        sendError(400, "invalid_json", "Request body must be JSON");
+    String parseError;
+    if (!parseJsonBody(body, parseError)) {
+        sendError(parseError == "body_too_large" ? 413 : 400, parseError.isEmpty() ? "invalid_json" : parseError,
+                  parseError == "body_too_large" ? "Request body is too large" : "Request body must be JSON");
         return;
     }
 
@@ -372,8 +378,10 @@ void HttpApi::handleMotor()
 void HttpApi::handleMotion()
 {
     JsonDocument body;
-    if (!parseJsonBody(body)) {
-        sendError(400, "invalid_json", "Request body must be JSON");
+    String parseError;
+    if (!parseJsonBody(body, parseError)) {
+        sendError(parseError == "body_too_large" ? 413 : 400, parseError.isEmpty() ? "invalid_json" : parseError,
+                  parseError == "body_too_large" ? "Request body is too large" : "Request body must be JSON");
         return;
     }
 
@@ -411,8 +419,10 @@ void HttpApi::handleTtsStatus()
 void HttpApi::handleTts()
 {
     JsonDocument body;
-    if (!parseJsonBody(body)) {
-        sendError(400, "invalid_json", "Request body must be JSON");
+    String parseError;
+    if (!parseJsonBody(body, parseError)) {
+        sendError(parseError == "body_too_large" ? 413 : 400, parseError.isEmpty() ? "invalid_json" : parseError,
+                  parseError == "body_too_large" ? "Request body is too large" : "Request body must be JSON");
         return;
     }
 
@@ -430,6 +440,8 @@ void HttpApi::handleTts()
         if (error == "tts_busy" || error == "tts_stop_timeout") {
             status = 429;
         } else if (error == "no_wifi" || error == "time_sync_failed") {
+            status = 503;
+        } else if (error == "tts_not_ready") {
             status = 503;
         }
         sendError(status, error, "TTS command rejected");
@@ -485,8 +497,10 @@ void HttpApi::handleLlmConfig()
 void HttpApi::handleSaveLlmConfig()
 {
     JsonDocument body;
-    if (!parseJsonBody(body)) {
-        sendError(400, "invalid_json", "Request body must be JSON");
+    String parseError;
+    if (!parseJsonBody(body, parseError)) {
+        sendError(parseError == "body_too_large" ? 413 : 400, parseError.isEmpty() ? "invalid_json" : parseError,
+                  parseError == "body_too_large" ? "Request body is too large" : "Request body must be JSON");
         return;
     }
 
@@ -541,7 +555,7 @@ void HttpApi::handleChatStatus()
     String state = llm.state;
     if ((llm.state == "done" || llm.state == "idle") &&
         (tts.state == "playing" || tts.state == "synthesizing" || tts.state == "queued")) {
-        state = tts.state == "playing" ? "speaking" : "queued";
+        state = tts.state == "playing" ? "speaking" : tts.state;
     }
 
     JsonDocument response;
@@ -561,8 +575,10 @@ void HttpApi::handleChatStatus()
 void HttpApi::handleChat()
 {
     JsonDocument body;
-    if (!parseJsonBody(body)) {
-        sendError(400, "invalid_json", "Request body must be JSON");
+    String parseError;
+    if (!parseJsonBody(body, parseError)) {
+        sendError(parseError == "body_too_large" ? 413 : 400, parseError.isEmpty() ? "invalid_json" : parseError,
+                  parseError == "body_too_large" ? "Request body is too large" : "Request body must be JSON");
         return;
     }
 
@@ -581,6 +597,8 @@ void HttpApi::handleChat()
         if (error == "llm_busy" || error == "llm_stop_timeout") {
             status = 429;
         } else if (error == "llm_not_configured") {
+            status = 503;
+        } else if (error == "llm_not_ready") {
             status = 503;
         }
         sendError(status, error, "Chat command rejected");
@@ -622,8 +640,10 @@ void HttpApi::handleWifi()
         password = server_.arg("password");
     } else {
         JsonDocument body;
-        if (!parseJsonBody(body)) {
-            sendError(400, "invalid_json", "Request body must be JSON or form data");
+        String parseError;
+        if (!parseJsonBody(body, parseError)) {
+            sendError(parseError == "body_too_large" ? 413 : 400, parseError.isEmpty() ? "invalid_json" : parseError,
+                      parseError == "body_too_large" ? "Request body is too large" : "Request body must be JSON or form data");
             return;
         }
         ssid     = body["ssid"] | "";
@@ -675,10 +695,15 @@ void HttpApi::handleNotFound()
     handleRoot();
 }
 
-bool HttpApi::parseJsonBody(JsonDocument& doc)
+bool HttpApi::parseJsonBody(JsonDocument& doc, String& error)
 {
     const String body = server_.arg("plain");
+    error = "";
     if (body.isEmpty()) {
+        return false;
+    }
+    if (body.length() > kMaxJsonBodyBytes) {
+        error = "body_too_large";
         return false;
     }
     return deserializeJson(doc, body) == DeserializationError::Ok;
