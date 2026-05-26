@@ -13,7 +13,7 @@ const char kRootPage[] PROGMEM = R"STACKCHAN_HTML(<!doctype html>
 :root{color-scheme:light;--bg:#f4f7fb;--panel:#fff;--panel-2:#eef3f8;--ink:#17202a;--muted:#697586;--line:#dce4ee;--brand:#0b74de;--brand-dark:#075fb8;--ok:#12945f;--warn:#b76a00;--danger:#c2413a;--shadow:0 18px 50px rgba(20,40,70,.12)}
 *{box-sizing:border-box}
 body{margin:0;background:linear-gradient(135deg,#f7fafc 0%,#eaf1f8 48%,#f6f3ec 100%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
-button,input{font:inherit}
+button,input,textarea,select{font:inherit}
 .app{display:grid;grid-template-columns:320px minmax(0,1fr);min-height:100vh}
 .side{padding:22px;background:#101722;color:#edf4fb;display:flex;flex-direction:column;gap:20px}
 .brand{display:flex;align-items:center;gap:12px}
@@ -24,8 +24,9 @@ button,input{font:inherit}
 .connect label,.field label{display:block;margin:0 0 7px;color:#6c7887;font-size:13px;font-weight:650}
 .side .connect label{color:#b9c7d4}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-input{width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);padding:10px 11px;outline:none}
-input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,116,222,.14)}
+input,textarea,select{width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);padding:10px 11px;outline:none}
+textarea{resize:vertical;min-height:106px;line-height:1.45}
+input:focus,textarea:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,116,222,.14)}
 .side input{background:#0c121c;border-color:#2a3544;color:#fff}
 .side input:focus{box-shadow:0 0 0 3px rgba(32,201,151,.16)}
 .btn{border:0;border-radius:7px;background:var(--brand);color:#fff;padding:10px 13px;font-weight:750;cursor:pointer;white-space:nowrap}
@@ -76,6 +77,9 @@ input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,116,222,.14)}
 .range label{color:var(--muted);font-size:13px}
 .range output{text-align:right;font-weight:750}
 input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
+.check{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px}
+.check input{width:auto;min-width:0;accent-color:var(--brand);box-shadow:none}
+.miniGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .panel{display:none}
 .panel.active{display:block}
 .log{height:230px;overflow:auto;border:1px solid var(--line);background:#0d1420;color:#dbe8f5;border-radius:8px;padding:12px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}
@@ -101,7 +105,7 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 <button data-panel="config">Configuration</button>
 <button data-panel="raw">Raw status</button>
 </nav>
-<div class="sideFoot">API routes: /api/status, /api/face, /api/motor, /api/motion, /api/wifi</div>
+<div class="sideFoot">API routes: /api/status, /api/face, /api/motor, /api/motion, /api/tts, /api/wifi</div>
 </aside>
 <main class="main">
 <div class="top">
@@ -113,11 +117,13 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 <div class="card"><h3>Firmware</h3><div class="metric"><span>Name</span><b id="fwName">-</b></div><div class="metric"><span>Version</span><b id="fwVersion">-</b></div><div class="metric"><span>Uptime</span><b id="uptime">-</b></div></div>
 <div class="card"><h3>Network</h3><div class="metric"><span>Mode</span><b id="wifiMode">-</b></div><div class="metric"><span>SSID</span><b id="wifiSsid">-</b></div><div class="metric"><span>IP</span><b id="wifiIp">-</b></div><div class="metric"><span>RSSI</span><b id="wifiRssi">-</b></div></div>
 <div class="card"><h3>Current State</h3><div class="metric"><span>Face</span><b id="faceState">-</b></div><div class="metric"><span>Pan</span><b id="panState">-</b></div><div class="metric"><span>Tilt</span><b id="tiltState">-</b></div><div class="metric"><span>Moving</span><b id="movingState">-</b></div></div>
+<div class="card"><h3>TTS</h3><div class="metric"><span>State</span><b id="ttsState">-</b></div><div class="metric"><span>Voice</span><b id="ttsVoice">-</b></div><div class="metric"><span>Error</span><b id="ttsError">-</b></div></div>
 <div class="card full"><h3>Available APIs</h3>
 <details class="apiItem"><summary><span>Status</span><b>GET /api/status</b></summary><div class="apiParams"><div class="metric"><span>Parameters</span><b>None</b></div><div class="metric"><span>Returns</span><b>Firmware, WiFi, face and motor state</b></div></div></details>
 <details class="apiItem"><summary><span>Face</span><b>POST /api/face</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"face":"happy"}</code></b></div><div class="metric"><span>face</span><b>neutral, happy, sad, angry, sleepy, surprised</b></div></div></details>
 <details class="apiItem"><summary><span>Motor</span><b>POST /api/motor</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"pan":0,"tilt":45,"speed":300}</code></b></div><div class="metric"><span>pan</span><b>Required integer degrees</b></div><div class="metric"><span>tilt</span><b>Required integer degrees</b></div><div class="metric"><span>speed</span><b>Optional integer, default motion speed</b></div></div></details>
 <details class="apiItem"><summary><span>Motion</span><b>POST /api/motion</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"motion":"nod"}</code></b></div><div class="metric"><span>motion</span><b>nod, shake, center</b></div></div></details>
+<details class="apiItem"><summary><span>TTS</span><b>POST /api/tts</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"text":"hello","interrupt":true}</code></b></div><div class="metric"><span>Options</span><b>voice, rate, volume, pitch, interrupt</b></div><div class="metric"><span>Status</span><b>GET /api/tts</b></div><div class="metric"><span>Stop</span><b>POST /api/tts/stop</b></div></div></details>
 <details class="apiItem"><summary><span>WiFi</span><b>POST /api/wifi</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"ssid":"Network","password":"secret"}</code></b></div><div class="metric"><span>ssid</span><b>Required WiFi network name</b></div><div class="metric"><span>password</span><b>Optional for open networks</b></div><div class="metric"><span>Also accepts</span><b>Form fields ssid and password</b></div></div></details>
 </div>
 </div>
@@ -125,6 +131,7 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 <section class="panel" id="test">
 <div class="grid">
 <div class="card wide"><h3>Motor</h3><div class="stack"><div class="range"><label for="pan">Pan</label><input id="pan" type="range" min="-120" max="120" value="0"><output id="panOut">0</output></div><div class="range"><label for="tilt">Tilt</label><input id="tilt" type="range" min="5" max="85" value="45"><output id="tiltOut">45</output></div><div class="range"><label for="speed">Speed</label><input id="speed" type="range" min="50" max="600" value="300"><output id="speedOut">300</output></div><div class="actions"><button class="btn" id="moveBtn">Move motor</button><button class="btn secondary" id="centerBtn">Center</button></div></div></div>
+<div class="card wide"><h3>Text to Speech</h3><div class="stack"><div class="field"><label for="ttsText">Text</label><textarea id="ttsText" maxlength="2048">你好，我是 StackChan。</textarea></div><div class="field"><label for="ttsVoiceInput">Voice</label><input id="ttsVoiceInput" value="zh-CN-XiaoxiaoNeural" maxlength="120"></div><div class="miniGrid"><div class="field"><label for="ttsRate">Rate</label><input id="ttsRate" value="+0%" maxlength="8"></div><div class="field"><label for="ttsVolume">Prosody volume</label><input id="ttsVolume" value="+0%" maxlength="8"></div><div class="field"><label for="ttsPitch">Pitch</label><input id="ttsPitch" value="+0Hz" maxlength="8"></div><label class="check"><input id="ttsInterrupt" type="checkbox" checked>Interrupt current speech</label></div><div class="actions"><button class="btn" id="ttsSpeakBtn">Speak</button><button class="btn secondary" id="ttsStopBtn">Stop</button><button class="action" id="ttsStatusBtn">TTS status</button></div></div></div>
 <div class="card"><h3>Motions</h3><div class="actions"><button class="action" data-motion="nod">Nod</button><button class="action" data-motion="shake">Shake</button><button class="action" data-motion="center">Center</button></div><p class="muted">Motion commands are rejected while a sequence is already running.</p></div>
 <div class="card full"><h3>Faces</h3><div class="actions"><button class="action" data-face="neutral">Neutral</button><button class="action" data-face="happy">Happy</button><button class="action" data-face="sad">Sad</button><button class="action" data-face="angry">Angry</button><button class="action" data-face="sleepy">Sleepy</button><button class="action" data-face="surprised">Surprised</button></div></div>
 </div>
@@ -154,7 +161,7 @@ async function api(path,opts={}){const res=await fetch(baseUrl()+path,{headers:{
 function fmtMs(ms){if(!ms&&ms!==0)return "-";const s=Math.floor(ms/1000);const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);return h+"h "+m+"m "+(s%60)+"s";}
 function text(id,value){$(id).textContent=(value===undefined||value===null||value==="")?"-":value;}
 function setConnected(ok,msg){$("connDot").className="dot "+(ok?"ok":"warn");$("connText").textContent=msg;}
-function renderStatus(d){text("fwName",d.firmware&&d.firmware.name);text("fwVersion",d.firmware&&d.firmware.version);text("uptime",fmtMs(d.firmware&&d.firmware.uptime_ms));text("wifiMode",d.wifi&&d.wifi.mode);text("wifiSsid",d.wifi&&d.wifi.ssid);text("wifiIp",d.wifi&&d.wifi.ip);text("wifiRssi",d.wifi&&d.wifi.rssi);text("faceState",d.face&&d.face.current);text("panState",d.motor?d.motor.pan+" deg":"-");text("tiltState",d.motor?d.motor.tilt+" deg":"-");text("movingState",d.motor&&d.motor.moving?"yes":"no");text("apSsid",d.wifi&&d.wifi.setup_ap_ssid);text("apIp",d.wifi&&d.wifi.setup_ap_ip);$("rawJson").textContent=JSON.stringify(d,null,2);if(d.motor){$("pan").value=Math.round(d.motor.pan);$("tilt").value=Math.round(d.motor.tilt);syncRanges();}setConnected(true,d.wifi&&d.wifi.connected?"LAN connected to "+(d.wifi.ip||baseUrl()):"API reachable in "+((d.wifi&&d.wifi.mode)||"device")+" mode");}
+function renderStatus(d){text("fwName",d.firmware&&d.firmware.name);text("fwVersion",d.firmware&&d.firmware.version);text("uptime",fmtMs(d.firmware&&d.firmware.uptime_ms));text("wifiMode",d.wifi&&d.wifi.mode);text("wifiSsid",d.wifi&&d.wifi.ssid);text("wifiIp",d.wifi&&d.wifi.ip);text("wifiRssi",d.wifi&&d.wifi.rssi);text("faceState",d.face&&d.face.current);text("panState",d.motor?d.motor.pan+" deg":"-");text("tiltState",d.motor?d.motor.tilt+" deg":"-");text("movingState",d.motor&&d.motor.moving?"yes":"no");text("ttsState",d.tts&&d.tts.state);text("ttsVoice",d.tts&&d.tts.voice);text("ttsError",d.tts&&d.tts.last_error);text("apSsid",d.wifi&&d.wifi.setup_ap_ssid);text("apIp",d.wifi&&d.wifi.setup_ap_ip);$("rawJson").textContent=JSON.stringify(d,null,2);if(d.motor){$("pan").value=Math.round(d.motor.pan);$("tilt").value=Math.round(d.motor.tilt);syncRanges();}if(d.tts&&d.tts.voice&&(!$("ttsVoiceInput").value||$("ttsVoiceInput").value==="zh-CN-XiaoxiaoNeural"))$("ttsVoiceInput").value=d.tts.voice;setConnected(true,d.wifi&&d.wifi.connected?"LAN connected to "+(d.wifi.ip||baseUrl()):"API reachable in "+((d.wifi&&d.wifi.mode)||"device")+" mode");}
 async function refresh(){try{const d=await api("/api/status");renderStatus(d);log("status ok");return d;}catch(e){setConnected(false,e.message||e.error||"Connection failed");log("status failed",e);throw e;}}
 function startPolling(){clearInterval(state.timer);state.timer=setInterval(()=>refresh().catch(()=>{}),5000);}
 function syncRanges(){["pan","tilt","speed"].forEach(id=>$(id+"Out").textContent=$(id).value);}
@@ -165,6 +172,9 @@ document.querySelectorAll("[data-motion]").forEach(btn=>btn.addEventListener("cl
 $("connectBtn").addEventListener("click",()=>refresh().then(startPolling).catch(()=>{}));
 $("moveBtn").addEventListener("click",async()=>{try{const body={pan:+$("pan").value,tilt:+$("tilt").value,speed:+$("speed").value};const d=await api("/api/motor",{method:"POST",body:JSON.stringify(body)});log("motor moved",d);refresh().catch(()=>{});}catch(e){log("motor failed",e);}});
 $("centerBtn").addEventListener("click",async()=>{try{const d=await api("/api/motor",{method:"POST",body:JSON.stringify({pan:0,tilt:45,speed:+$("speed").value})});log("motor centered",d);refresh().catch(()=>{});}catch(e){log("center failed",e);}});
+$("ttsSpeakBtn").addEventListener("click",async()=>{const body={text:$("ttsText").value.trim(),voice:$("ttsVoiceInput").value.trim()||"zh-CN-XiaoxiaoNeural",rate:$("ttsRate").value.trim()||"+0%",volume:$("ttsVolume").value.trim()||"+0%",pitch:$("ttsPitch").value.trim()||"+0Hz",interrupt:$("ttsInterrupt").checked};if(!body.text){log("tts failed",{error:"missing_text"});return;}try{const d=await api("/api/tts",{method:"POST",body:JSON.stringify(body)});log("tts started",d);refresh().catch(()=>{});setTimeout(()=>refresh().catch(()=>{}),2500);}catch(e){log("tts failed",e);refresh().catch(()=>{});}});
+$("ttsStopBtn").addEventListener("click",async()=>{try{const d=await api("/api/tts/stop",{method:"POST",body:"{}"});log("tts stopped",d);refresh().catch(()=>{});}catch(e){log("tts stop failed",e);refresh().catch(()=>{});}});
+$("ttsStatusBtn").addEventListener("click",async()=>{try{const d=await api("/api/tts");log("tts status",d);if(d.tts){text("ttsState",d.tts.state);text("ttsVoice",d.tts.voice);text("ttsError",d.tts.last_error);}}catch(e){log("tts status failed",e);}});
 $("wifiBtn").addEventListener("click",async()=>{try{const body={ssid:$("ssid").value,password:$("password").value};const d=await api("/api/wifi",{method:"POST",body:JSON.stringify(body)});log("wifi saved",d);setConnected(false,"Reconnecting");}catch(e){log("wifi failed",e);}});
 syncRanges();
 if(endpoint.value)refresh().then(startPolling).catch(()=>{});else log("enter device endpoint");
@@ -174,13 +184,14 @@ if(endpoint.value)refresh().then(startPolling).catch(()=>{});else log("enter dev
 }  // namespace
 
 void HttpApi::begin(DeviceConfig& config, StackChanWifiManager& wifiManager, MotionController& motionController,
-                    FaceRenderer& faceRenderer, DisplayStatus& displayStatus)
+                    FaceRenderer& faceRenderer, DisplayStatus& displayStatus, TtsController& ttsController)
 {
     config_           = &config;
     wifiManager_      = &wifiManager;
     motionController_ = &motionController;
     faceRenderer_     = &faceRenderer;
     displayStatus_    = &displayStatus;
+    ttsController_    = &ttsController;
     registerRoutes();
     server_.begin();
     Serial.println("[http] server started on port 80");
@@ -204,6 +215,11 @@ void HttpApi::registerRoutes()
     server_.on("/api/motor", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/motion", HTTP_POST, [this]() { handleMotion(); });
     server_.on("/api/motion", HTTP_OPTIONS, [this]() { handleOptions(); });
+    server_.on("/api/tts", HTTP_GET, [this]() { handleTtsStatus(); });
+    server_.on("/api/tts", HTTP_POST, [this]() { handleTts(); });
+    server_.on("/api/tts", HTTP_OPTIONS, [this]() { handleOptions(); });
+    server_.on("/api/tts/stop", HTTP_POST, [this]() { handleTtsStop(); });
+    server_.on("/api/tts/stop", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/wifi", HTTP_POST, [this]() { handleWifi(); });
     server_.on("/api/wifi", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.onNotFound([this]() { handleNotFound(); });
@@ -230,6 +246,11 @@ void HttpApi::handleStatus()
     doc["motor"]["tilt"]          = motor.tiltDegrees;
     doc["motor"]["moving"]        = motor.moving;
     doc["motor"]["active_motion"] = motionController_->activeMotionName();
+    const auto tts                = ttsController_->status();
+    doc["tts"]["state"]           = tts.state;
+    doc["tts"]["voice"]           = tts.voice;
+    doc["tts"]["last_error"]      = tts.lastError;
+    doc["tts"]["audio_bytes"]     = tts.audioBytes;
 
     sendJson(doc);
 }
@@ -304,6 +325,71 @@ void HttpApi::handleMotion()
     JsonDocument response;
     response["ok"]     = true;
     response["motion"] = motionController_->activeMotionName();
+    sendJson(response);
+}
+
+void HttpApi::handleTtsStatus()
+{
+    const auto tts = ttsController_->status();
+    JsonDocument response;
+    response["ok"]                 = true;
+    response["tts"]["state"]       = tts.state;
+    response["tts"]["voice"]       = tts.voice;
+    response["tts"]["last_error"]  = tts.lastError;
+    response["tts"]["audio_bytes"] = tts.audioBytes;
+    response["tts"]["updated_ms"]  = tts.updatedMs;
+    sendJson(response);
+}
+
+void HttpApi::handleTts()
+{
+    JsonDocument body;
+    if (!parseJsonBody(body)) {
+        sendError(400, "invalid_json", "Request body must be JSON");
+        return;
+    }
+
+    TtsRequest request;
+    request.text      = body["text"] | "";
+    request.voice     = body["voice"] | "zh-CN-XiaoxiaoNeural";
+    request.rate      = body["rate"] | "+0%";
+    request.volume    = body["volume"] | "+0%";
+    request.pitch     = body["pitch"] | "+0Hz";
+    request.interrupt = body["interrupt"] | false;
+
+    String error;
+    if (!ttsController_->speak(request, error)) {
+        int status = 400;
+        if (error == "tts_busy" || error == "tts_stop_timeout") {
+            status = 429;
+        } else if (error == "no_wifi" || error == "time_sync_failed") {
+            status = 503;
+        }
+        sendError(status, error, "TTS command rejected");
+        return;
+    }
+
+    const auto tts = ttsController_->status();
+    JsonDocument response;
+    response["ok"]           = true;
+    response["tts"]["state"] = tts.state;
+    response["tts"]["voice"] = tts.voice;
+    sendJson(response, 202);
+}
+
+void HttpApi::handleTtsStop()
+{
+    String error;
+    if (!ttsController_->stop(error) && error != "tts_idle") {
+        sendError(400, error, "TTS stop command rejected");
+        return;
+    }
+
+    const auto tts = ttsController_->status();
+    JsonDocument response;
+    response["ok"]           = true;
+    response["tts"]["state"] = tts.state;
+    response["tts"]["voice"] = tts.voice;
     sendJson(response);
 }
 

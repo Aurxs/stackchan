@@ -3,6 +3,7 @@
 #include "face_renderer.h"
 #include "http_api.h"
 #include "motion_controller.h"
+#include "tts_controller.h"
 #include "wifi_manager.h"
 
 #include <Arduino.h>
@@ -13,6 +14,7 @@ StackChanWifiManager wifiManager;
 MotionController motionController;
 FaceRenderer faceRenderer;
 DisplayStatus displayStatus;
+TtsController ttsController;
 HttpApi httpApi;
 
 namespace {
@@ -55,8 +57,9 @@ void setup()
 
     faceRenderer.begin();
     motionController.begin();
+    ttsController.begin();
     wifiManager.begin(deviceConfig);
-    httpApi.begin(deviceConfig, wifiManager, motionController, faceRenderer, displayStatus);
+    httpApi.begin(deviceConfig, wifiManager, motionController, faceRenderer, displayStatus, ttsController);
     updateNetworkScreen();
 }
 

@@ -1,0 +1,1004 @@
+#include "tts_controller.h"
+
+#include <AudioFileSource.h>
+#include <AudioGeneratorMP3.h>
+#include <AudioOutput.h>
+#include <M5StackChan.h>
+#include <WiFi.h>
+#include <WiFiClient.h>
+#include <esp_heap_caps.h>
+#include <esp_random.h>
+#include <esp_websocket_client.h>
+#include <mbedtls/sha256.h>
+#include <sys/time.h>
+
+#include "freertos/event_groups.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+#include <vector>
+
+namespace {
+constexpr const char* kTrustedClientToken = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+constexpr const char* kSecMsGecVersion = "1-143.0.3650.75";
+constexpr const char* kEdgeHost = "speech.platform.bing.com";
+constexpr const char* kEdgeUserAgent =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0";
+constexpr uint8_t kSpeakerVolume = 128;
+constexpr const char* kMicrosoftTlsCaPem = R"PEM(-----BEGIN CERTIFICATE-----
+MIIHuDCCBaCgAwIBAgITMwAAAAxJZKFvRCA7IgAAAAAADDANBgkqhkiG9w0BAQwF
+ADBRMQswCQYDVQQGEwJVUzEeMBwGA1UEChMVTWljcm9zb2Z0IENvcnBvcmF0aW9u
+MSIwIAYDVQQDExlNaWNyb3NvZnQgVExTIFJTQSBSb290IEcyMB4XDTI1MDgwMTIw
+MDMwMFoXDTI5MDYwMzIwMDMwMFowVzELMAkGA1UEBhMCVVMxHjAcBgNVBAoTFU1p
+Y3Jvc29mdCBDb3Jwb3JhdGlvbjEoMCYGA1UEAxMfTWljcm9zb2Z0IFRMUyBHMiBS
+U0EgQ0EgT0NTUCAwMjCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBALFf
+yY9swhGdLUa31wstRz9z5Kg7nDbxaCBFQF5wYUrMSZceyBaSsy13mG08dhwgisMv
+DGOfv69rBwYah+MKkNaUAN7gHXT1xc44NZMg+QhaZqjbsyA0nUOFRRIIF3ClrguD
+qttEyOtoR1WahF3ZqRjCUoahH2JAZa7U81468pFe21rbtaROBWKY7N0Voa+FJ8ZL
+rDKswmimzMnSfTdrxhCQBXkivGPm2X7ZwxCMknFtfeJ2FD0Ki8sjYBC4GBl2xOKh
+dtoBzYO9Ae3YGK9XQu4Nha6pkhh5ywEzxk6CbETWKfTPxlF+4ZFi+Iyo6tr5QKBY
+yHhumjrUQOdQGMmZHupCPme+dwWLnBsIthM85cE8p4yir0mhkUVlMZgDwPUhu8QP
+3x4DFqW+OHlq2puE5aOXX4d3ypb/u1H47yEkwuK1fDl7ROViyRaIHNsTIuz4trEc
+AFVOPpZ63AwFHI3jXiMALVv/4lWAQYU2lTD1mZO3buY0RbwzlYZzCimVwZdX1dbu
+n8F0w8WgYj530r1tEONpi36oUbDYSsNBvqhP2mrDWCUWHFk8rQ113LE/VRzRdguI
+56IxJQN7UUxZKzf+lSRUQqu6J1874QcvdqDAy8t2kR6dpuf9SkDi1I+hPbqGRJ1p
+2Bkji1+hg+VlV4tN1nykYypkQ1RHhS8EsKrBL0o/AgMBAAGjggKBMIICfTAOBgNV
+HQ8BAf8EBAMCAYYwEAYJKwYBBAGCNxUBBAMCAQAwHQYDVR0OBBYEFLgvM6Z8UU9/
+Hy3VyBVCOKSyDo8vMBMGA1UdIAQMMAowCAYGZ4EMAQICMBMGA1UdJQQMMAoGCCsG
+AQUFBwMBMBkGCSsGAQQBgjcUAgQMHgoAUwB1AGIAQwBBMBIGA1UdEwEB/wQIMAYB
+Af8CAQAwHwYDVR0jBBgwFoAU3pGGSLehMVkx8UtfB6nciHnaqHYwgasGA1UdHwSB
+ozCBoDCBnaCBmqCBl4ZJaHR0cDovL3d3dy5taWNyb3NvZnQuY29tL3BraW9wcy9j
+cmwvTWljcm9zb2Z0JTIwVExTJTIwUlNBJTIwUm9vdCUyMEcyLmNybIZKaHR0cDov
+L2NybDIubWljcm9zb2Z0LmNvbS9wa2lvcHMvY3JsL01pY3Jvc29mdCUyMFRMUyUy
+MFJTQSUyMFJvb3QlMjBHMi5jcmwwggEQBggrBgEFBQcBAQSCAQIwgf8wYwYIKwYB
+BQUHMAKGV2h0dHA6Ly93d3cubWljcm9zb2Z0LmNvbS9wa2lvcHMvY2VydHMvTWlj
+cm9zb2Z0JTIwVExTJTIwUlNBJTIwUm9vdCUyMEcyJTIwLSUyMHhzaWduLmNydDBp
+BggrBgEFBQcwAoZdaHR0cDovL2NhaXNzdWVycy5taWNyb3NvZnQuY29tL3BraW9w
+cy9jZXJ0cy9NaWNyb3NvZnQlMjBUTFMlMjBSU0ElMjBSb290JTIwRzIlMjAtJTIw
+eHNpZ24uY3J0MC0GCCsGAQUFBzABhiFodHRwOi8vb25lb2NzcC5taWNyb3NvZnQu
+Y29tL29jc3AwDQYJKoZIhvcNAQEMBQADggIBACGusqgM8zXYTiHTNvrDXqobFI9g
+GF1dNgkZIizyNNI8EMiG/fq7bhDwbokxZH2xDIfoNgtGI8r88DX8dQV3aUm07IKW
+lu/qV9VJO8gF5/GyxHrgxCvW/IXBoJNnHGLyCWH6rJjuwG3cGIPYplNMUfRnyGCk
+SYR1qcRW0Dx5OTh/JlrXAy7/UJIBU9COSAlKv1APr49CYz4iYl25la+tEonWkVE2
+qZHrnRuCxyOR7mYlQWKIzdkQVnChmsvzjEjgkW3qv4dHGvanfUeKlou+t0tm4MB7
+rm2wmTV4ydACIEzKDnV40wNz7JFHAgJ6KtGDk8KfhIk1Nn2iRPxzo34EIBWL9uuU
+E6C3le07w3Z1LoABEJ2vYMKPFVUwG7v4A1+Y5QQtGrGs9NrpHA6QGOkOypPIyHp/
+hoZ2Gp3WkyN5UXNDKJIGmE/clGQt86/K3MqZ9RiwwnHYM0+IO/KTinNTSbW+ZhMg
+Fxki/Ug55kLA33b4T+cT6HUXWr5yM9iLAW3oyxTIhld1nD5esMt70bNF7WgLW0AA
+txkxhDYDmKQ3oyHrrGPZWLz4N7wxHCZbyHbDgjCyiPYujpqsQ6fxthalQtkV6ycu
+GLP2sZhSv89myfSgfHkwtcr7bRL0my0R94CXneQhqcXG3undRwlgikU9gfiuTaZG
+h8VmoQHGVMiqVtXE
+-----END CERTIFICATE-----
+)PEM";
+constexpr EventBits_t kWsConnected = BIT0;
+constexpr EventBits_t kWsTurnEnd = BIT1;
+constexpr EventBits_t kWsError = BIT2;
+constexpr EventBits_t kWsDisconnected = BIT3;
+
+class MemoryAudioFileSource : public AudioFileSource {
+public:
+    MemoryAudioFileSource(const uint8_t* data, uint32_t size) : data_(data), size_(size) {}
+
+    uint32_t read(void* data, uint32_t len) override
+    {
+        if (!open_ || !data || pos_ >= size_) {
+            return 0;
+        }
+        const uint32_t count = std::min(len, size_ - pos_);
+        memcpy(data, data_ + pos_, count);
+        pos_ += count;
+        return count;
+    }
+
+    bool seek(int32_t pos, int dir) override
+    {
+        int64_t next = pos;
+        if (dir == SEEK_CUR) {
+            next = static_cast<int64_t>(pos_) + pos;
+        } else if (dir == SEEK_END) {
+            next = static_cast<int64_t>(size_) + pos;
+        }
+        if (next < 0 || next > size_) {
+            return false;
+        }
+        pos_ = static_cast<uint32_t>(next);
+        return true;
+    }
+
+    bool close() override
+    {
+        open_ = false;
+        return true;
+    }
+
+    bool isOpen() override { return open_; }
+    uint32_t getSize() override { return size_; }
+    uint32_t getPos() override { return pos_; }
+
+private:
+    const uint8_t* data_ = nullptr;
+    uint32_t size_ = 0;
+    uint32_t pos_ = 0;
+    bool open_ = true;
+};
+
+class AudioOutputM5Speaker : public AudioOutput {
+public:
+    explicit AudioOutputM5Speaker(m5::Speaker_Class* speaker, uint8_t channel)
+        : speaker_(speaker), channel_(channel)
+    {
+    }
+
+    bool begin() override { return speaker_ != nullptr; }
+
+    bool ConsumeSample(int16_t sample[2]) override
+    {
+        int16_t pcm[2] = { sample[0], sample[1] };
+        MakeSampleStereo16(pcm);
+
+        if (bufferIndex_ + 1 < kBufferSize) {
+            buffer_[bufferSlot_][bufferIndex_]     = pcm[0];
+            buffer_[bufferSlot_][bufferIndex_ + 1] = pcm[1];
+            bufferIndex_ += 2;
+            return true;
+        }
+        flush();
+        return false;
+    }
+
+    void flush() override
+    {
+        if (speaker_ && bufferIndex_ > 0) {
+            speaker_->playRaw(buffer_[bufferSlot_], bufferIndex_, hertz, true, 1, channel_);
+            bufferSlot_ = bufferSlot_ < 2 ? bufferSlot_ + 1 : 0;
+            bufferIndex_ = 0;
+        }
+    }
+
+    bool stop() override
+    {
+        flush();
+        if (speaker_) {
+            speaker_->stop(channel_);
+        }
+        return true;
+    }
+
+private:
+    static constexpr size_t kBufferSize = 1536;
+    m5::Speaker_Class* speaker_ = nullptr;
+    uint8_t channel_ = 0;
+    int16_t buffer_[3][kBufferSize] = {};
+    size_t bufferIndex_ = 0;
+    size_t bufferSlot_ = 0;
+};
+
+struct EdgeWsContext {
+    TtsController* controller = nullptr;
+    EventGroupHandle_t events = nullptr;
+    std::vector<uint8_t> frame;
+    uint8_t frameOp = 0;
+};
+
+String xmlEscape(const String& value)
+{
+    String result;
+    result.reserve(value.length() + 16);
+    for (size_t i = 0; i < value.length(); ++i) {
+        const char c = value[i];
+        if (c == '&') {
+            result += "&amp;";
+        } else if (c == '<') {
+            result += "&lt;";
+        } else if (c == '>') {
+            result += "&gt;";
+        } else if (c == '"') {
+            result += "&quot;";
+        } else {
+            const uint8_t code = static_cast<uint8_t>(c);
+            result += ((code <= 8) || (code >= 11 && code <= 12) || (code >= 14 && code <= 31)) ? ' ' : c;
+        }
+    }
+    return result;
+}
+
+String randomHex(size_t bytes)
+{
+    static constexpr char kHex[] = "0123456789ABCDEF";
+    String result;
+    result.reserve(bytes * 2);
+    for (size_t i = 0; i < bytes; ++i) {
+        const uint8_t b = static_cast<uint8_t>(esp_random() & 0xFF);
+        result += kHex[b >> 4];
+        result += kHex[b & 0x0F];
+    }
+    return result;
+}
+
+String connectId()
+{
+    String id = randomHex(16);
+    id.toLowerCase();
+    return id;
+}
+
+String jsTimestamp()
+{
+    time_t now = time(nullptr);
+    struct tm tmUtc;
+    gmtime_r(&now, &tmUtc);
+    char buffer[80];
+    strftime(buffer, sizeof(buffer), "%a %b %d %Y %H:%M:%S GMT+0000 (Coordinated Universal Time)", &tmUtc);
+    return String(buffer);
+}
+
+String secMsGec()
+{
+    constexpr uint64_t kWindowsEpoch = 11644473600ULL;
+    time_t now = time(nullptr);
+    uint64_t seconds = static_cast<uint64_t>(now) + kWindowsEpoch;
+    seconds -= seconds % 300ULL;
+    const uint64_t ticks = seconds * 10000000ULL;
+
+    char tickBuffer[32];
+    snprintf(tickBuffer, sizeof(tickBuffer), "%llu", static_cast<unsigned long long>(ticks));
+    String input = String(tickBuffer) + kTrustedClientToken;
+    uint8_t hash[32];
+    mbedtls_sha256_ret(reinterpret_cast<const unsigned char*>(input.c_str()), input.length(), hash, 0);
+
+    static constexpr char kHex[] = "0123456789ABCDEF";
+    String result;
+    result.reserve(64);
+    for (uint8_t b : hash) {
+        result += kHex[b >> 4];
+        result += kHex[b & 0x0F];
+    }
+    return result;
+}
+
+bool clockLooksValid()
+{
+    return time(nullptr) >= 1700000000;
+}
+
+int monthIndex(const char* month)
+{
+    static constexpr const char* kMonths[] = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    };
+    for (int i = 0; i < 12; ++i) {
+        if (strcmp(month, kMonths[i]) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+bool parseHttpDate(const String& value, time_t& epoch)
+{
+    char weekday[4] = {};
+    char month[4] = {};
+    int day = 0;
+    int year = 0;
+    int hour = 0;
+    int minute = 0;
+    int second = 0;
+    if (sscanf(value.c_str(), "%3s, %d %3s %d %d:%d:%d GMT", weekday, &day, month, &year, &hour, &minute,
+               &second) != 7) {
+        return false;
+    }
+
+    const int mon = monthIndex(month);
+    if (mon < 0 || year < 2023 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59 ||
+        second < 0 || second > 60) {
+        return false;
+    }
+
+    struct tm tmUtc = {};
+    tmUtc.tm_year = year - 1900;
+    tmUtc.tm_mon = mon;
+    tmUtc.tm_mday = day;
+    tmUtc.tm_hour = hour;
+    tmUtc.tm_min = minute;
+    tmUtc.tm_sec = second;
+    tmUtc.tm_isdst = 0;
+
+    setenv("TZ", "UTC0", 1);
+    tzset();
+    epoch = mktime(&tmUtc);
+    return epoch >= 1700000000;
+}
+
+bool syncClockFromHttpDate(const char* host, const char* path)
+{
+    WiFiClient client;
+    client.setTimeout(5000);
+    if (!client.connect(host, 80)) {
+        return false;
+    }
+
+    client.print(String("GET ") + path + " HTTP/1.1\r\n"
+                 "Host: " + host + "\r\n"
+                 "User-Agent: " + kEdgeUserAgent + "\r\n"
+                 "Connection: close\r\n\r\n");
+
+    const uint32_t start = millis();
+    while (client.connected() && millis() - start < 5000) {
+        const String line = client.readStringUntil('\n');
+        if (line.length() == 0) {
+            delay(10);
+            continue;
+        }
+        if (line == "\r") {
+            break;
+        }
+        if (line.startsWith("Date: ")) {
+            String date = line.substring(6);
+            date.trim();
+            time_t epoch = 0;
+            if (parseHttpDate(date, epoch)) {
+                timeval tv = {};
+                tv.tv_sec = epoch;
+                settimeofday(&tv, nullptr);
+                Serial.printf("[tts] synced clock from HTTP Date via %s\n", host);
+                client.stop();
+                return true;
+            }
+        }
+    }
+
+    client.stop();
+    return false;
+}
+
+bool ensureClock()
+{
+    if (clockLooksValid()) {
+        return true;
+    }
+
+    configTime(0, 0, "ntp.aliyun.com", "pool.ntp.org", "time.nist.gov");
+    const uint32_t start = millis();
+    while (!clockLooksValid() && millis() - start < 20000) {
+        delay(200);
+    }
+    if (clockLooksValid()) {
+        return true;
+    }
+
+    return syncClockFromHttpDate("www.msftconnecttest.com", "/connecttest.txt") ||
+           syncClockFromHttpDate("www.microsoft.com", "/") ||
+           syncClockFromHttpDate("www.baidu.com", "/");
+}
+
+String normalizeVoiceName(const String& voice)
+{
+    if (voice.startsWith("Microsoft Server Speech Text to Speech Voice")) {
+        return voice;
+    }
+
+    const int first = voice.indexOf('-');
+    const int second = first >= 0 ? voice.indexOf('-', first + 1) : -1;
+    if (first <= 0 || second <= first) {
+        return voice;
+    }
+
+    const String lang = voice.substring(0, first);
+    String region = voice.substring(first + 1, second);
+    String name = voice.substring(second + 1);
+    const int nameDash = name.indexOf('-');
+    if (nameDash >= 0) {
+        region += "-" + name.substring(0, nameDash);
+        name = name.substring(nameDash + 1);
+    }
+
+    return "Microsoft Server Speech Text to Speech Voice (" + lang + "-" + region + ", " + name + ")";
+}
+
+String voiceLang(const String& voice)
+{
+    if (voice.startsWith("Microsoft Server Speech Text to Speech Voice")) {
+        const int open = voice.indexOf('(');
+        const int comma = voice.indexOf(',', open + 1);
+        return (open >= 0 && comma > open) ? voice.substring(open + 1, comma) : "zh-CN";
+    }
+    const int first = voice.indexOf('-');
+    const int second = first >= 0 ? voice.indexOf('-', first + 1) : -1;
+    return (first > 0 && second > first) ? voice.substring(0, second) : "zh-CN";
+}
+
+String speechConfigMessage()
+{
+    return String("X-Timestamp:") + jsTimestamp() +
+           "\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n"
+           "{\"context\":{\"synthesis\":{\"audio\":{\"metadataoptions\":{"
+           "\"sentenceBoundaryEnabled\":\"true\",\"wordBoundaryEnabled\":\"false\"},"
+           "\"outputFormat\":\"audio-24khz-48kbitrate-mono-mp3\"}}}}\r\n";
+}
+
+String ssmlMessage(const TtsRequest& request)
+{
+    const String voice = normalizeVoiceName(request.voice);
+    const String lang = voiceLang(request.voice);
+    String ssml;
+    ssml.reserve(request.text.length() + voice.length() + 256);
+    ssml += "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" ";
+    ssml += "xmlns:mstts=\"https://www.w3.org/2001/mstts\" xml:lang=\"";
+    ssml += xmlEscape(lang);
+    ssml += "\"><voice name=\"";
+    ssml += xmlEscape(voice);
+    ssml += "\"><prosody pitch=\"";
+    ssml += xmlEscape(request.pitch);
+    ssml += "\" rate=\"";
+    ssml += xmlEscape(request.rate);
+    ssml += "\" volume=\"";
+    ssml += xmlEscape(request.volume);
+    ssml += "\">";
+    ssml += xmlEscape(request.text);
+    ssml += "</prosody></voice></speak>";
+
+    return String("X-RequestId:") + connectId() +
+           "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + jsTimestamp() +
+           "Z\r\nPath:ssml\r\n\r\n" + ssml;
+}
+
+String websocketUri()
+{
+    const String connectionId = connectId();
+    return String("wss://") + kEdgeHost +
+           "/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=" + kTrustedClientToken +
+           "&ConnectionId=" + connectionId +
+           "&Sec-MS-GEC=" + secMsGec() +
+           "&Sec-MS-GEC-Version=" + kSecMsGecVersion;
+}
+
+String websocketHeaders()
+{
+    return String("Origin: chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold\r\n")
+           + "Accept-Language: en-US,en;q=0.9\r\n"
+           + "Cookie: muid=" + randomHex(16) + ";\r\n";
+}
+
+bool hasPath(const String& headers, const char* path)
+{
+    return headers.indexOf(String("Path:") + path) >= 0;
+}
+
+void processTextFrame(EdgeWsContext* ctx, const uint8_t* data, size_t len)
+{
+    String text;
+    text.reserve(len);
+    for (size_t i = 0; i < len; ++i) {
+        text += static_cast<char>(data[i]);
+    }
+    if (hasPath(text, "turn.end")) {
+        xEventGroupSetBits(ctx->events, kWsTurnEnd);
+    }
+}
+
+void processBinaryFrame(EdgeWsContext* ctx, const uint8_t* data, size_t len)
+{
+    if (len < 2) {
+        return;
+    }
+    const uint16_t headerLen = (static_cast<uint16_t>(data[0]) << 8) | data[1];
+    if (headerLen + 2 > len) {
+        xEventGroupSetBits(ctx->events, kWsError);
+        return;
+    }
+
+    String headers;
+    headers.reserve(headerLen);
+    for (uint16_t i = 0; i < headerLen; ++i) {
+        headers += static_cast<char>(data[2 + i]);
+    }
+
+    if (!hasPath(headers, "audio") || headers.indexOf("Content-Type:audio/mpeg") < 0) {
+        return;
+    }
+
+    String error;
+    if (!ctx->controller->appendAudioData(data + 2 + headerLen, len - 2 - headerLen, error)) {
+        ctx->controller->setError(error);
+        xEventGroupSetBits(ctx->events, kWsError);
+    }
+}
+
+void processWsFrame(EdgeWsContext* ctx, uint8_t op, const uint8_t* data, size_t len)
+{
+    if (op == 0x1) {
+        processTextFrame(ctx, data, len);
+    } else if (op == 0x2) {
+        processBinaryFrame(ctx, data, len);
+    }
+}
+
+void websocketEventHandler(void* arg, esp_event_base_t, int32_t eventId, void* eventData)
+{
+    auto* ctx = static_cast<EdgeWsContext*>(arg);
+    auto* data = static_cast<esp_websocket_event_data_t*>(eventData);
+
+    switch (eventId) {
+    case WEBSOCKET_EVENT_CONNECTED:
+        xEventGroupSetBits(ctx->events, kWsConnected);
+        break;
+    case WEBSOCKET_EVENT_ERROR:
+        xEventGroupSetBits(ctx->events, kWsError);
+        break;
+    case WEBSOCKET_EVENT_DISCONNECTED:
+    case WEBSOCKET_EVENT_CLOSED:
+        xEventGroupSetBits(ctx->events, kWsDisconnected);
+        break;
+    case WEBSOCKET_EVENT_DATA:
+        if (!data || data->data_len <= 0 || !data->data_ptr) {
+            break;
+        }
+        if (data->payload_offset == 0) {
+            ctx->frame.clear();
+            ctx->frameOp = data->op_code;
+        }
+        ctx->frame.insert(ctx->frame.end(), data->data_ptr, data->data_ptr + data->data_len);
+        if (data->payload_offset + data->data_len >= data->payload_len) {
+            processWsFrame(ctx, ctx->frameOp, ctx->frame.data(), ctx->frame.size());
+            ctx->frame.clear();
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+bool validateProsody(const String& value, const char* suffix)
+{
+    if (value.length() < 3 || (value[0] != '+' && value[0] != '-')) {
+        return false;
+    }
+    const String tail = suffix;
+    if (!value.endsWith(tail)) {
+        return false;
+    }
+    for (size_t i = 1; i + tail.length() < value.length(); ++i) {
+        if (!isDigit(value[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+}  // namespace
+
+void TtsController::begin()
+{
+    if (!mutex_) {
+        mutex_ = xSemaphoreCreateMutex();
+    }
+    M5.Speaker.setVolume(kSpeakerVolume);
+    M5.Speaker.begin();
+    setState(State::Idle);
+}
+
+bool TtsController::speak(const TtsRequest& request, String& error)
+{
+    if (!validateRequest(request, error)) {
+        return false;
+    }
+
+    if (isBusy()) {
+        if (!request.interrupt) {
+            error = "tts_busy";
+            return false;
+        }
+        requestStop();
+        if (!waitUntilIdle(4000)) {
+            error = "tts_stop_timeout";
+            return false;
+        }
+    }
+
+    if (!workerTask_) {
+        if (xTaskCreatePinnedToCore(workerThunk, "tts", 12288, this, 3, &workerTask_, 1) != pdPASS) {
+            workerTask_ = nullptr;
+            error = "task_create_failed";
+            return false;
+        }
+    }
+
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    activeRequest_ = request;
+    lastError_ = "";
+    stopRequested_ = false;
+    updatedMs_ = millis();
+    state_ = State::Connecting;
+    xSemaphoreGive(mutex_);
+
+    xTaskNotifyGive(workerTask_);
+    return true;
+}
+
+bool TtsController::stop(String& error)
+{
+    if (!isBusy()) {
+        error = "tts_idle";
+        return false;
+    }
+    requestStop();
+    return true;
+}
+
+TtsStatus TtsController::status() const
+{
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    const TtsStatus result = snapshotLocked();
+    xSemaphoreGive(mutex_);
+    return result;
+}
+
+bool TtsController::isBusy() const
+{
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    const bool busy = state_ == State::Connecting || state_ == State::Synthesizing || state_ == State::Playing ||
+                      state_ == State::Stopping;
+    xSemaphoreGive(mutex_);
+    return busy;
+}
+
+void TtsController::workerThunk(void* arg)
+{
+    static_cast<TtsController*>(arg)->workerLoop();
+}
+
+void TtsController::workerLoop()
+{
+    while (true) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+        xSemaphoreTake(mutex_, portMAX_DELAY);
+        const TtsRequest request = activeRequest_;
+        xSemaphoreGive(mutex_);
+
+        runRequest(request);
+    }
+}
+
+void TtsController::runRequest(const TtsRequest& request)
+{
+    resetAudioBuffer();
+
+    String error;
+    if (!synthesize(request, error)) {
+        if (shouldStop()) {
+            setState(State::Idle);
+        } else if (!error.isEmpty()) {
+            setError(error);
+        }
+        releaseAudioBuffer();
+        return;
+    }
+
+    if (shouldStop()) {
+        releaseAudioBuffer();
+        setState(State::Idle);
+        return;
+    }
+
+    if (!playMp3(error)) {
+        releaseAudioBuffer();
+        if (shouldStop()) {
+            setState(State::Idle);
+        } else {
+            setError(error.isEmpty() ? "playback_failed" : error);
+        }
+        return;
+    }
+
+    releaseAudioBuffer();
+    setState(State::Idle);
+}
+
+bool TtsController::synthesize(const TtsRequest& request, String& error)
+{
+    if (WiFi.status() != WL_CONNECTED) {
+        error = "no_wifi";
+        return false;
+    }
+
+    if (!ensureClock()) {
+        error = "time_sync_failed";
+        return false;
+    }
+
+    EventGroupHandle_t events = xEventGroupCreate();
+    if (!events) {
+        error = "event_group_failed";
+        return false;
+    }
+
+    EdgeWsContext context;
+    context.controller = this;
+    context.events = events;
+
+    const String uri = websocketUri();
+    const String headers = websocketHeaders();
+
+    esp_websocket_client_config_t config = {};
+    config.uri = uri.c_str();
+    config.headers = headers.c_str();
+    config.user_agent = kEdgeUserAgent;
+    config.cert_pem = kMicrosoftTlsCaPem;
+    config.buffer_size = 4096;
+    config.task_stack = 8192;
+    config.task_prio = 2;
+    config.disable_auto_reconnect = true;
+
+    esp_websocket_client_handle_t client = esp_websocket_client_init(&config);
+    if (!client) {
+        vEventGroupDelete(events);
+        error = "websocket_init_failed";
+        return false;
+    }
+
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    websocketClient_ = client;
+    xSemaphoreGive(mutex_);
+
+    esp_websocket_register_events(client, WEBSOCKET_EVENT_ANY, websocketEventHandler, &context);
+    if (esp_websocket_client_start(client) != ESP_OK) {
+        error = "websocket_start_failed";
+    } else {
+        EventBits_t bits = xEventGroupWaitBits(events, kWsConnected | kWsError | kWsDisconnected, pdFALSE, pdFALSE,
+                                               pdMS_TO_TICKS(15000));
+        if (bits & kWsConnected) {
+            setState(State::Synthesizing);
+            const String speech = speechConfigMessage();
+            const String ssml = ssmlMessage(request);
+            if (esp_websocket_client_send_text(client, speech.c_str(), speech.length(), pdMS_TO_TICKS(5000)) < 0 ||
+                esp_websocket_client_send_text(client, ssml.c_str(), ssml.length(), pdMS_TO_TICKS(5000)) < 0) {
+                error = "websocket_send_failed";
+            } else {
+                bits = 0;
+                const uint32_t synthStart = millis();
+                while (!shouldStop() && !(bits & (kWsTurnEnd | kWsError)) && millis() - synthStart < 60000) {
+                    bits = xEventGroupWaitBits(events, kWsTurnEnd | kWsError | kWsDisconnected, pdFALSE, pdFALSE,
+                                               pdMS_TO_TICKS(250));
+                }
+                if (shouldStop()) {
+                    error = "";
+                } else if (bits & kWsError) {
+                    error = lastError_.isEmpty() ? "websocket_error" : lastError_;
+                } else if (!(bits & kWsTurnEnd)) {
+                    error = "synthesis_timeout";
+                } else if (audioSize_ == 0) {
+                    error = "no_audio";
+                }
+            }
+        } else if (bits & kWsError) {
+            error = "websocket_error";
+        } else {
+            error = "websocket_connect_timeout";
+        }
+    }
+
+    if (esp_websocket_client_is_connected(client)) {
+        esp_websocket_client_close(client, pdMS_TO_TICKS(1000));
+    }
+    esp_websocket_client_stop(client);
+    esp_websocket_client_destroy(client);
+
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if (websocketClient_ == client) {
+        websocketClient_ = nullptr;
+    }
+    xSemaphoreGive(mutex_);
+
+    vEventGroupDelete(events);
+    return error.isEmpty();
+}
+
+bool TtsController::playMp3(String& error)
+{
+    setState(State::Playing);
+    M5.Speaker.begin();
+    M5.Speaker.setVolume(kSpeakerVolume);
+    M5.Speaker.stop(kSpeakerChannel);
+
+    MemoryAudioFileSource source(audioData_, static_cast<uint32_t>(audioSize_));
+    AudioOutputM5Speaker output(&M5.Speaker, kSpeakerChannel);
+    AudioGeneratorMP3 mp3;
+
+    if (!mp3.begin(&source, &output)) {
+        error = "mp3_begin_failed";
+        return false;
+    }
+
+    while (mp3.isRunning() && !shouldStop()) {
+        if (!mp3.loop()) {
+            break;
+        }
+        delay(1);
+    }
+
+    mp3.stop();
+    output.stop();
+    return !shouldStop();
+}
+
+void TtsController::requestStop()
+{
+    void* client = nullptr;
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    stopRequested_ = true;
+    client = websocketClient_;
+    if (state_ != State::Idle && state_ != State::Error) {
+        state_ = State::Stopping;
+        updatedMs_ = millis();
+    }
+    xSemaphoreGive(mutex_);
+
+    M5.Speaker.stop(kSpeakerChannel);
+    if (client) {
+        esp_websocket_client_stop(static_cast<esp_websocket_client_handle_t>(client));
+    }
+}
+
+bool TtsController::validateRequest(const TtsRequest& request, String& error) const
+{
+    if (request.text.isEmpty()) {
+        error = "missing_text";
+        return false;
+    }
+    if (request.text.length() > kMaxTextBytes) {
+        error = "text_too_large";
+        return false;
+    }
+    if (request.voice.isEmpty() || request.voice.length() > 120) {
+        error = "invalid_voice";
+        return false;
+    }
+    if (!validateProsody(request.rate, "%")) {
+        error = "invalid_rate";
+        return false;
+    }
+    if (!validateProsody(request.volume, "%")) {
+        error = "invalid_volume";
+        return false;
+    }
+    if (!validateProsody(request.pitch, "Hz")) {
+        error = "invalid_pitch";
+        return false;
+    }
+    if (WiFi.status() != WL_CONNECTED) {
+        error = "no_wifi";
+        return false;
+    }
+    return true;
+}
+
+bool TtsController::waitUntilIdle(uint32_t timeoutMs) const
+{
+    const uint32_t start = millis();
+    while (isBusy() && millis() - start < timeoutMs) {
+        delay(20);
+    }
+    return !isBusy();
+}
+
+bool TtsController::shouldStop() const
+{
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    const bool stop = stopRequested_;
+    xSemaphoreGive(mutex_);
+    return stop;
+}
+
+bool TtsController::appendAudioData(const uint8_t* data, size_t len, String& error)
+{
+    if (!data || len == 0) {
+        return true;
+    }
+
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if (audioSize_ + len > kMaxAudioBytes) {
+        xSemaphoreGive(mutex_);
+        error = "audio_too_large";
+        return false;
+    }
+
+    if (audioSize_ + len > audioCapacity_) {
+        size_t nextCapacity = audioCapacity_ == 0 ? 32768 : audioCapacity_;
+        while (nextCapacity < audioSize_ + len) {
+            nextCapacity *= 2;
+        }
+        nextCapacity = std::min(nextCapacity, kMaxAudioBytes);
+
+        uint8_t* next = static_cast<uint8_t*>(
+            heap_caps_realloc(audioData_, nextCapacity, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (!next) {
+            next = static_cast<uint8_t*>(heap_caps_realloc(audioData_, nextCapacity, MALLOC_CAP_8BIT));
+        }
+        if (!next) {
+            xSemaphoreGive(mutex_);
+            error = "audio_alloc_failed";
+            return false;
+        }
+        audioData_ = next;
+        audioCapacity_ = nextCapacity;
+    }
+
+    memcpy(audioData_ + audioSize_, data, len);
+    audioSize_ += len;
+    updatedMs_ = millis();
+    xSemaphoreGive(mutex_);
+    return true;
+}
+
+void TtsController::resetAudioBuffer()
+{
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    audioSize_ = 0;
+    xSemaphoreGive(mutex_);
+}
+
+void TtsController::releaseAudioBuffer()
+{
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if (audioData_) {
+        heap_caps_free(audioData_);
+    }
+    audioData_ = nullptr;
+    audioSize_ = 0;
+    audioCapacity_ = 0;
+    xSemaphoreGive(mutex_);
+}
+
+void TtsController::setState(State state)
+{
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    state_ = state;
+    updatedMs_ = millis();
+    if (state == State::Idle) {
+        stopRequested_ = false;
+    }
+    xSemaphoreGive(mutex_);
+}
+
+void TtsController::setError(const String& error)
+{
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    lastError_ = error;
+    state_ = State::Error;
+    stopRequested_ = false;
+    updatedMs_ = millis();
+    xSemaphoreGive(mutex_);
+    Serial.printf("[tts] error: %s\n", error.c_str());
+}
+
+TtsStatus TtsController::snapshotLocked() const
+{
+    TtsStatus result;
+    result.state = stateName(state_);
+    result.voice = activeRequest_.voice;
+    result.lastError = lastError_;
+    result.audioBytes = audioSize_;
+    result.updatedMs = updatedMs_;
+    return result;
+}
+
+const char* TtsController::stateName(State state)
+{
+    switch (state) {
+    case State::Idle:
+        return "idle";
+    case State::Connecting:
+        return "connecting";
+    case State::Synthesizing:
+        return "synthesizing";
+    case State::Playing:
+        return "playing";
+    case State::Stopping:
+        return "stopping";
+    case State::Error:
+        return "error";
+    }
+    return "idle";
+}

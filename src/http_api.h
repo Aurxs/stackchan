@@ -4,6 +4,7 @@
 #include "display_status.h"
 #include "face_renderer.h"
 #include "motion_controller.h"
+#include "tts_controller.h"
 #include "wifi_manager.h"
 
 #include <Arduino.h>
@@ -13,7 +14,7 @@
 class HttpApi {
 public:
     void begin(DeviceConfig& config, StackChanWifiManager& wifiManager, MotionController& motionController,
-               FaceRenderer& faceRenderer, DisplayStatus& displayStatus);
+               FaceRenderer& faceRenderer, DisplayStatus& displayStatus, TtsController& ttsController);
     void loop();
 
 private:
@@ -23,12 +24,16 @@ private:
     MotionController* motionController_      = nullptr;
     FaceRenderer* faceRenderer_              = nullptr;
     DisplayStatus* displayStatus_            = nullptr;
+    TtsController* ttsController_             = nullptr;
 
     void registerRoutes();
     void handleStatus();
     void handleFace();
     void handleMotor();
     void handleMotion();
+    void handleTtsStatus();
+    void handleTts();
+    void handleTtsStop();
     void handleWifi();
     void handleRoot();
     void handleOptions();

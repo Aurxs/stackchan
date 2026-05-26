@@ -9,8 +9,9 @@ Custom PlatformIO + Arduino firmware for M5Stack StackChan CoreS3.
 - Falls back to `stackchan-setup-XXXX` AP setup mode when WiFi is not configured.
 - Shows the assigned IP after WiFi connects, then returns to the face screen.
 - Single-click `BtnPWR` temporarily shows the current IP address.
-- Provides LAN HTTP JSON APIs for status, face, motor, motion, and WiFi setup.
+- Provides LAN HTTP JSON APIs for status, face, motor, motion, Edge TTS, and WiFi setup.
 - Applies motor angle and speed bounds before executing commands.
+- Plays Microsoft Edge TTS audio from API requests using the built-in speaker.
 
 ## Build
 
@@ -45,5 +46,10 @@ curl http://DEVICE_IP/api/status
 curl -H 'Content-Type: application/json' -d '{"face":"happy"}' http://DEVICE_IP/api/face
 curl -H 'Content-Type: application/json' -d '{"pan":0,"tilt":45,"speed":300}' http://DEVICE_IP/api/motor
 curl -H 'Content-Type: application/json' -d '{"motion":"shake"}' http://DEVICE_IP/api/motion
+curl -H 'Content-Type: application/json' -d '{"text":"你好，我是 StackChan。"}' http://DEVICE_IP/api/tts
+curl http://DEVICE_IP/api/tts
+curl -H 'Content-Type: application/json' -d '{}' http://DEVICE_IP/api/tts/stop
 curl -H 'Content-Type: application/json' -d '{"ssid":"YOUR_2G_WIFI","password":"YOUR_PASSWORD"}' http://DEVICE_IP/api/wifi
 ```
+
+`/api/tts` accepts optional `voice`, `rate`, `volume`, `pitch`, and `interrupt` fields. Defaults are `zh-CN-XiaoxiaoNeural`, `+0%`, `+0%`, `+0Hz`, and `false`.

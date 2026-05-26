@@ -10,8 +10,9 @@
 - WiFi 连接成功后在屏幕显示设备 IP，然后返回表情页面。
 - 单击 `BtnPWR` 可临时显示当前 IP 地址。
 - 访问 `http://设备IP/` 可打开局域网 Web 控制台。
-- 提供状态、表情、舵机、动作和 WiFi 配置的 HTTP JSON API。
+- 提供状态、表情、舵机、动作、Edge TTS 和 WiFi 配置的 HTTP JSON API。
 - 执行舵机命令前会校验角度、速度范围，并对过快请求做限流。
+- 可以通过 API 调用 Microsoft Edge TTS，并用内置扬声器播放语音。
 
 ## 硬件与软件环境
 
@@ -22,6 +23,7 @@
 - 主要依赖：
   - `StackChan-BSP`
   - `ArduinoJson`
+  - `ESP8266Audio`
 
 ## 构建
 
@@ -99,6 +101,7 @@ http://DEVICE_IP/
 - 切换表情：`neutral`、`happy`、`sad`、`angry`、`sleepy`、`surprised`。
 - 控制舵机 pan / tilt 角度和速度。
 - 执行动作：`center`、`nod`、`shake`。
+- 通过 API 触发 Edge TTS 播放。
 - 保存新的 WiFi 凭据。
 - 查看原始 `/api/status` JSON。
 
@@ -118,6 +121,7 @@ curl http://DEVICE_IP/api/status
 - `wifi`：运行模式、连接状态、SSID、IP、RSSI、配网 AP 信息。
 - `face`：当前表情。
 - `motor`：当前 pan / tilt、是否移动、当前动作名。
+- `tts`：当前 TTS 状态、音色、最近错误和已接收音频字节数。
 
 ### 设置表情
 
@@ -165,6 +169,36 @@ curl -H 'Content-Type: application/json' \
 - `center`：回到默认中位。
 - `nod`：点头。
 - `shake`：摇头。
+
+### 播放 TTS
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"text":"你好，我是 StackChan。"}' \
+  http://DEVICE_IP/api/tts
+```
+
+接口会异步返回 `202`，设备在后台连接 Edge TTS、接收 MP3 并播放。可选参数：
+
+- `voice`：默认 `zh-CN-XiaoxiaoNeural`。
+- `rate`：默认 `+0%`。
+- `volume`：默认 `+0%`。
+- `pitch`：默认 `+0Hz`。
+- `interrupt`：默认 `false`。设为 `true` 时会先停止当前 TTS。
+
+查询 TTS 状态：
+
+```sh
+curl http://DEVICE_IP/api/tts
+```
+
+停止当前 TTS：
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{}' \
+  http://DEVICE_IP/api/tts/stop
+```
 
 ### 设置 WiFi
 
