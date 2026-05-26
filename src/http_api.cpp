@@ -81,6 +81,31 @@ input:focus,textarea:focus,select:focus{border-color:var(--brand);box-shadow:0 0
 .range label{color:var(--muted);font-size:13px}
 .range output{text-align:right;font-weight:750}
 input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
+.motorPanel{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:30px;align-items:center}
+.motorPad{position:relative;width:min(100%,300px);aspect-ratio:1;margin:auto;border-radius:50%;background:#fff;border:1px solid #d7e2ee;box-shadow:0 18px 36px rgba(35,58,84,.09);touch-action:manipulation;isolation:isolate;overflow:hidden}
+.motorPad:before{content:"";position:absolute;inset:27%;border-radius:50%;background:#eef4f9;border:1px solid #d8e4f0;z-index:0}
+.padBtn{position:absolute;border:0;background:transparent;color:#142233;font-weight:850;font-size:23px;cursor:pointer;display:grid;place-items:center;z-index:2}
+.padBtn:hover,.padBtn:focus-visible{background:radial-gradient(circle at center,rgba(11,116,222,.08) 0 34px,transparent 35px);outline:none}
+.padBtn:active{background:radial-gradient(circle at center,rgba(11,116,222,.14) 0 34px,transparent 35px)}
+.padBtn.up{left:30%;top:0;width:40%;height:27%;border-radius:999px 999px 18px 18px}
+.padBtn.right{right:0;top:30%;width:27%;height:40%;border-radius:18px 999px 999px 18px}
+.padBtn.down{left:30%;bottom:0;width:40%;height:27%;border-radius:18px 18px 999px 999px}
+.padBtn.left{left:0;top:30%;width:27%;height:40%;border-radius:999px 18px 18px 999px}
+.padHome{position:absolute;left:50%;top:50%;width:68px;height:68px;transform:translate(-50%,-50%);border:1px solid #d2deeb;border-radius:50%;background:#fff;color:#18b95d;z-index:4;display:grid;place-items:center;cursor:pointer;box-shadow:0 7px 18px rgba(28,48,70,.11)}
+.padHome:hover,.padHome:focus-visible{background:#f8fbff;outline:none}
+.padHome svg{width:36px;height:36px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.padHint{display:none}
+.padHint.h1{right:32%;top:36%;transform:rotate(45deg)}
+.padHint.h10{right:18%;top:22%;transform:rotate(45deg)}
+.padHint.n1{left:32%;bottom:36%;transform:rotate(45deg)}
+.padHint.n10{left:18%;bottom:22%;transform:rotate(45deg)}
+.motorReadout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;border-bottom:1px solid #edf1f5;padding-bottom:14px}
+.motorReadout .metric{border-top:0;padding:0;grid-template-columns:auto 1fr;align-items:baseline}
+.motorReadout .metric b{text-align:right}
+.segmented{display:flex;gap:8px}
+.segmented .action{flex:1}
+.segmented .action.active{background:#122033;color:#fff;border-color:#122033}
+.motorNote{margin:0}
 .check{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px}
 .check input{width:auto;min-width:0;accent-color:var(--brand);box-shadow:none}
 .miniGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -93,7 +118,7 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 .chatTranscript{min-height:180px;max-height:320px;overflow:auto;border:1px solid var(--line);background:#f8fafc;border-radius:8px;padding:12px;line-height:1.55;white-space:pre-wrap}
 .chatTranscript:empty:before{content:"No chat output yet.";color:var(--muted)}
 @media (max-width:1100px){.card.wide{grid-column:1/-1}.row{grid-template-columns:1fr}.row .btn{width:100%}}
-@media (max-width:900px){.app{grid-template-columns:1fr}.side{position:static}.main{padding:20px}.top{display:block}.statusPill{margin-top:14px}.card,.card.wide{grid-column:1/-1}.nav{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:900px){.app{grid-template-columns:1fr}.side{position:static}.main{padding:20px}.top{display:block}.statusPill{margin-top:14px}.card,.card.wide{grid-column:1/-1}.nav{grid-template-columns:repeat(2,1fr)}.motorPanel{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -102,7 +127,7 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 <div class="brand"><div class="mark">SC</div><div><h1>StackChan</h1><p>LAN Console</p></div></div>
 <div class="connect">
 <label for="endpoint">Device endpoint</label>
-<div class="row"><input id="endpoint" placeholder="http://stackchan.local"><button class="btn" id="connectBtn">Connect</button></div>
+<input id="endpoint" placeholder="http://stackchan.local">
 <p class="sideFoot" id="endpointHint">Use this page from StackChan or enter the device IP.</p>
 </div>
 <nav class="nav" aria-label="Sections">
@@ -149,7 +174,7 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 </section>
 <section class="panel" id="test">
 <div class="grid">
-<div class="card wide"><h3>Motor</h3><div class="stack"><div class="range"><label for="pan">Pan</label><input id="pan" type="range" min="-120" max="120" value="0"><output id="panOut">0</output></div><div class="range"><label for="tilt">Tilt</label><input id="tilt" type="range" min="5" max="85" value="45"><output id="tiltOut">45</output></div><div class="range"><label for="speed">Speed</label><input id="speed" type="range" min="50" max="600" value="300"><output id="speedOut">300</output></div><div class="actions"><button class="btn" id="moveBtn">Move motor</button><button class="btn secondary" id="centerBtn">Center</button></div></div></div>
+<div class="card wide"><h3>Motor</h3><div class="motorPanel"><div class="motorPad" aria-label="Motor direction pad"><button class="padBtn up" data-motor-dx="0" data-motor-dy="1" title="Y">Y</button><button class="padBtn right" data-motor-dx="-1" data-motor-dy="0" title="X">X</button><button class="padBtn down" data-motor-dx="0" data-motor-dy="-1" title="-Y">-Y</button><button class="padBtn left" data-motor-dx="1" data-motor-dy="0" title="-X">-X</button><button class="padHome" id="centerBtn" title="Center"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 15.5 16 6l11 9.5"/><path d="M8.5 14.5V26h6v-7h3v7h6V14.5"/></svg></button></div><div class="stack"><div class="motorReadout"><div class="metric"><span>Pan</span><b id="panOut">0 deg</b></div><div class="metric"><span>Tilt</span><b id="tiltOut">45 deg</b></div></div><div class="field"><label>Step</label><div class="segmented"><button class="action active" data-step="1">1 deg</button><button class="action" data-step="10">10 deg</button></div></div><div class="field"><label for="speed">Speed</label><input id="speed" type="number" min="50" max="600" step="10" value="300"></div><p class="muted motorNote">Tap an axis to move StackChan by the selected step. The home button returns to center.</p></div></div></div>
 <div class="card wide"><h3>Text to Speech</h3><div class="stack"><div class="field"><label for="ttsText">Text</label><textarea id="ttsText" maxlength="2048">你好，我是 StackChan。</textarea></div><div class="field"><label for="ttsVoiceInput">Voice</label><input id="ttsVoiceInput" value="zh-CN-XiaoxiaoNeural" maxlength="120"></div><div class="miniGrid"><div class="field"><label for="ttsRate">Rate</label><input id="ttsRate" value="+0%" maxlength="8"></div><div class="field"><label for="ttsVolume">Prosody volume</label><input id="ttsVolume" value="+0%" maxlength="8"></div><div class="field"><label for="ttsPitch">Pitch</label><input id="ttsPitch" value="+0Hz" maxlength="8"></div><label class="check"><input id="ttsInterrupt" type="checkbox" checked>Interrupt current speech</label></div><div class="actions"><button class="btn" id="ttsSpeakBtn">Speak</button><button class="btn secondary" id="ttsStopBtn">Stop</button><button class="action" id="ttsStatusBtn">TTS status</button></div></div></div>
 <div class="card"><h3>Motions</h3><div class="actions"><button class="action" data-motion="nod">Nod</button><button class="action" data-motion="shake">Shake</button><button class="action" data-motion="center">Center</button></div><p class="muted">Motion commands are rejected while a sequence is already running.</p></div>
 <div class="card full"><h3>Faces</h3><div class="actions"><button class="action" data-face="neutral">Neutral</button><button class="action" data-face="happy">Happy</button><button class="action" data-face="sad">Sad</button><button class="action" data-face="angry">Angry</button><button class="action" data-face="sleepy">Sleepy</button><button class="action" data-face="surprised">Surprised</button></div></div>
@@ -172,7 +197,7 @@ const $=id=>document.getElementById(id);
 const nav=[...document.querySelectorAll(".nav button")];
 const endpoint=$("endpoint");
 const logEl=$("log");
-const state={base:"",timer:null,chatTimer:null};
+const state={base:"",timer:null,chatTimer:null,motor:{pan:0,tilt:45,step:1}};
 function defaultBase(){return location.protocol.startsWith("http")?location.origin:"";}
 endpoint.value=defaultBase();
 function log(msg,data){const time=new Date().toLocaleTimeString();let line="["+time+"] "+msg;if(data)line+=" "+JSON.stringify(data);logEl.textContent=line+"\n"+logEl.textContent;}
@@ -189,7 +214,7 @@ if(d.tts){renderTtsStatus(d.tts);}
 if(d.llm){text("llmConfigured",d.llm.configured?"yes":"no");text("llmState",d.llm.state);text("llmModel",d.llm.model);text("llmError",d.llm.last_error);}
 text("apSsid",d.wifi&&d.wifi.setup_ap_ssid);text("apIp",d.wifi&&d.wifi.setup_ap_ip);
 $("rawJson").textContent=JSON.stringify(d,null,2);
-if(d.motor){$("pan").value=Math.round(d.motor.pan);$("tilt").value=Math.round(d.motor.tilt);syncRanges();}
+if(d.motor){state.motor.pan=Math.round(d.motor.pan);state.motor.tilt=Math.round(d.motor.tilt);syncMotorControls();}
 if(d.tts&&d.tts.voice&&(!$("ttsVoiceInput").value||$("ttsVoiceInput").value==="zh-CN-XiaoxiaoNeural"))$("ttsVoiceInput").value=d.tts.voice;
 if(d.tts&&d.tts.voice&&(!$("chatVoice").value||$("chatVoice").value==="zh-CN-XiaoxiaoNeural"))$("chatVoice").value=d.tts.voice;
 setConnected(true,d.wifi&&d.wifi.connected?"LAN connected to "+(d.wifi.ip||baseUrl()):"API reachable in "+((d.wifi&&d.wifi.mode)||"device")+" mode");
@@ -199,14 +224,17 @@ function renderChatStatus(chat){text("chatState",chat.state);text("chatTextBytes
 function renderLlmConfig(d){const llm=d.llm||{};$("llmBaseUrl").value=llm.base_url||"";$("llmChatPath").value=llm.chat_path||"";$("llmModelInput").value=llm.model||"";$("llmSystemPrompt").value=llm.system_prompt||"";$("llmThinking").value=llm.thinking||"";$("llmTemperature").value=llm.temperature??"";$("llmMaxTokens").value=llm.max_tokens??"";$("llmTlsVerify").checked=!!llm.tls_verify;$("llmApiKey").value="";}
 async function refresh(){try{const d=await api("/api/status");renderStatus(d);log("status ok");return d;}catch(e){setConnected(false,e.message||e.error||"Connection failed");log("status failed",e);throw e;}}
 function startPolling(){clearInterval(state.timer);state.timer=setInterval(()=>refresh().catch(()=>{}),5000);}
-function syncRanges(){["pan","tilt","speed"].forEach(id=>$(id+"Out").textContent=$(id).value);}
+function clamp(value,min,max){return Math.max(min,Math.min(max,value));}
+function syncMotorControls(){text("panOut",state.motor.pan+" deg");text("tiltOut",state.motor.tilt+" deg");}
+async function sendMotor(pan,tilt){const body={pan:clamp(Math.round(pan),-120,120),tilt:clamp(Math.round(tilt),5,85),speed:clamp(+$("speed").value||300,50,600)};const d=await api("/api/motor",{method:"POST",body:JSON.stringify(body)});state.motor.pan=body.pan;state.motor.tilt=body.tilt;syncMotorControls();return d;}
 nav.forEach(btn=>btn.addEventListener("click",()=>{nav.forEach(b=>b.classList.remove("active"));btn.classList.add("active");document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));$(btn.dataset.panel).classList.add("active");$("pageTitle").textContent=btn.textContent;}));
-["pan","tilt","speed"].forEach(id=>$(id).addEventListener("input",syncRanges));
+document.querySelectorAll("[data-step]").forEach(btn=>btn.addEventListener("click",()=>{state.motor.step=+btn.dataset.step;document.querySelectorAll("[data-step]").forEach(b=>b.classList.toggle("active",b===btn));}));
+document.querySelectorAll("[data-motor-dx]").forEach(btn=>btn.addEventListener("click",async()=>{const dx=+btn.dataset.motorDx*state.motor.step;const dy=+btn.dataset.motorDy*state.motor.step;try{const d=await sendMotor(state.motor.pan+dx,state.motor.tilt+dy);log("motor moved",d);refresh().catch(()=>{});}catch(e){log("motor failed",e);}}));
 document.querySelectorAll("[data-face]").forEach(btn=>btn.addEventListener("click",async()=>{try{const d=await api("/api/face",{method:"POST",body:JSON.stringify({face:btn.dataset.face})});log("face set",d);refresh().catch(()=>{});}catch(e){log("face failed",e);}}));
 document.querySelectorAll("[data-motion]").forEach(btn=>btn.addEventListener("click",async()=>{try{const d=await api("/api/motion",{method:"POST",body:JSON.stringify({motion:btn.dataset.motion})});log("motion started",d);setTimeout(()=>refresh().catch(()=>{}),250);}catch(e){log("motion failed",e);}}));
-$("connectBtn").addEventListener("click",()=>refresh().then(startPolling).catch(()=>{}));
-$("moveBtn").addEventListener("click",async()=>{try{const body={pan:+$("pan").value,tilt:+$("tilt").value,speed:+$("speed").value};const d=await api("/api/motor",{method:"POST",body:JSON.stringify(body)});log("motor moved",d);refresh().catch(()=>{});}catch(e){log("motor failed",e);}});
-$("centerBtn").addEventListener("click",async()=>{try{const d=await api("/api/motor",{method:"POST",body:JSON.stringify({pan:0,tilt:45,speed:+$("speed").value})});log("motor centered",d);refresh().catch(()=>{});}catch(e){log("center failed",e);}});
+endpoint.addEventListener("keydown",e=>{if(e.key==="Enter")refresh().then(startPolling).catch(()=>{});});
+endpoint.addEventListener("blur",()=>refresh().then(startPolling).catch(()=>{}));
+$("centerBtn").addEventListener("click",async()=>{try{const d=await sendMotor(0,45);log("motor centered",d);refresh().catch(()=>{});}catch(e){log("center failed",e);}});
 $("ttsSpeakBtn").addEventListener("click",async()=>{const body={text:$("ttsText").value.trim(),voice:$("ttsVoiceInput").value.trim()||"zh-CN-XiaoxiaoNeural",rate:$("ttsRate").value.trim()||"+0%",volume:$("ttsVolume").value.trim()||"+0%",pitch:$("ttsPitch").value.trim()||"+0Hz",interrupt:$("ttsInterrupt").checked};if(!body.text){log("tts failed",{error:"missing_text"});return;}try{const d=await api("/api/tts",{method:"POST",body:JSON.stringify(body)});log("tts started",d);refresh().catch(()=>{});setTimeout(()=>refresh().catch(()=>{}),2500);}catch(e){log("tts failed",e);refresh().catch(()=>{});}});
 $("ttsStopBtn").addEventListener("click",async()=>{try{const d=await api("/api/tts/stop",{method:"POST",body:"{}"});log("tts stopped",d);refresh().catch(()=>{});}catch(e){log("tts stop failed",e);refresh().catch(()=>{});}});
 async function pollChat(keepGoing=false){try{const d=await api("/api/chat");renderChatStatus(d);log("chat status",d);const active=["streaming","queued","speaking","synthesizing","playing"].includes(d.state);if(keepGoing&&active){clearTimeout(state.chatTimer);state.chatTimer=setTimeout(()=>pollChat(true),900);}else if(!active){clearTimeout(state.chatTimer);refresh().catch(()=>{});}return d;}catch(e){log("chat status failed",e);throw e;}}
@@ -217,7 +245,7 @@ $("chatStatusBtn").addEventListener("click",()=>pollChat(false).catch(()=>{}));
 $("llmLoadBtn").addEventListener("click",async()=>{try{const d=await api("/api/llm");renderLlmConfig(d);log("llm loaded",{model:d.llm&&d.llm.model,has_api_key:d.llm&&d.llm.has_api_key});}catch(e){log("llm load failed",e);}});
 $("llmSaveBtn").addEventListener("click",async()=>{const body={base_url:$("llmBaseUrl").value.trim(),chat_path:$("llmChatPath").value.trim(),model:$("llmModelInput").value.trim(),system_prompt:$("llmSystemPrompt").value,thinking:$("llmThinking").value.trim(),temperature:+$("llmTemperature").value,max_tokens:+$("llmMaxTokens").value,tls_verify:$("llmTlsVerify").checked};const key=$("llmApiKey").value.trim();if(key)body.api_key=key;if(!$("llmTemperature").value)delete body.temperature;if(!$("llmMaxTokens").value)delete body.max_tokens;try{const d=await api("/api/llm",{method:"POST",body:JSON.stringify(body)});log("llm saved",{model:d.llm&&d.llm.model,has_api_key:d.llm&&d.llm.has_api_key});$("llmApiKey").value="";refresh().catch(()=>{});}catch(e){log("llm save failed",e);}});
 $("wifiBtn").addEventListener("click",async()=>{try{const body={ssid:$("ssid").value,password:$("password").value};const d=await api("/api/wifi",{method:"POST",body:JSON.stringify(body)});log("wifi saved",d);setConnected(false,"Reconnecting");}catch(e){log("wifi failed",e);}});
-syncRanges();
+syncMotorControls();
 if(endpoint.value){refresh().then(startPolling).then(()=>$("llmLoadBtn").click()).catch(()=>{});}else log("enter device endpoint");
 </script>
 </body>
