@@ -156,14 +156,14 @@ curl -H 'Content-Type: application/json' \
 
 ```sh
 curl -H 'Content-Type: application/json' \
-  -d '{"pan":0,"tilt":45,"speed":300}' \
+  -d '{"pan":0,"tilt":0,"speed":300}' \
   http://DEVICE_IP/api/motor
 ```
 
 参数范围：
 
 - `pan`：`-120` 到 `120`，单位为度。
-- `tilt`：`5` 到 `85`，单位为度。
+- `tilt`：`-45` 到 `45`，单位为度。
 - `speed`：`50` 到 `600`，可省略，默认 `300`。
 
 如果当前有动作正在执行，或请求过于频繁，接口会返回 `429`。
