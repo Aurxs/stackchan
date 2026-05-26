@@ -33,6 +33,8 @@ input:focus,textarea:focus,select:focus{border-color:var(--brand);box-shadow:0 0
 .btn:hover{background:var(--brand-dark)}
 .btn.secondary{background:#e8eef5;color:#15202b}
 .btn.secondary:hover{background:#dce6f1}
+.btn.danger{background:var(--danger)}
+.btn.danger:hover{background:#a73530}
 .btn.ghost{background:transparent;color:#d8e4ef;border:1px solid #344256}
 .btn.ghost:hover{background:#1a2533}
 .nav{display:grid;gap:6px}
@@ -86,6 +88,8 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 .json{height:320px}
 .muted{color:var(--muted);font-size:13px}
 .notice{border-left:4px solid var(--brand);background:#edf6ff;padding:12px 14px;border-radius:6px;color:#1d4e7d;font-size:13px}
+.chatTranscript{min-height:180px;max-height:320px;overflow:auto;border:1px solid var(--line);background:#f8fafc;border-radius:8px;padding:12px;line-height:1.55;white-space:pre-wrap}
+.chatTranscript:empty:before{content:"No chat output yet.";color:var(--muted)}
 @media (max-width:1100px){.card.wide{grid-column:1/-1}.row{grid-template-columns:1fr}.row .btn{width:100%}}
 @media (max-width:900px){.app{grid-template-columns:1fr}.side{position:static}.main{padding:20px}.top{display:block}.statusPill{margin-top:14px}.card,.card.wide{grid-column:1/-1}.nav{grid-template-columns:repeat(2,1fr)}}
 </style>
@@ -101,11 +105,12 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 </div>
 <nav class="nav" aria-label="Sections">
 <button class="active" data-panel="overview">Overview</button>
+<button data-panel="chat">Chat</button>
 <button data-panel="test">Test controls</button>
 <button data-panel="config">Configuration</button>
 <button data-panel="raw">Raw status</button>
 </nav>
-<div class="sideFoot">API routes: /api/status, /api/face, /api/motor, /api/motion, /api/tts, /api/wifi</div>
+<div class="sideFoot">API routes: /api/status, /api/chat, /api/llm, /api/face, /api/motor, /api/motion, /api/tts, /api/wifi</div>
 </aside>
 <main class="main">
 <div class="top">
@@ -118,14 +123,26 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 <div class="card"><h3>Network</h3><div class="metric"><span>Mode</span><b id="wifiMode">-</b></div><div class="metric"><span>SSID</span><b id="wifiSsid">-</b></div><div class="metric"><span>IP</span><b id="wifiIp">-</b></div><div class="metric"><span>RSSI</span><b id="wifiRssi">-</b></div></div>
 <div class="card"><h3>Current State</h3><div class="metric"><span>Face</span><b id="faceState">-</b></div><div class="metric"><span>Pan</span><b id="panState">-</b></div><div class="metric"><span>Tilt</span><b id="tiltState">-</b></div><div class="metric"><span>Moving</span><b id="movingState">-</b></div></div>
 <div class="card"><h3>TTS</h3><div class="metric"><span>State</span><b id="ttsState">-</b></div><div class="metric"><span>Voice</span><b id="ttsVoice">-</b></div><div class="metric"><span>Error</span><b id="ttsError">-</b></div></div>
+<div class="card"><h3>TTS Queue</h3><div class="metric"><span>Text bytes</span><b id="ttsTextBytes">-</b></div><div class="metric"><span>Text sentences</span><b id="ttsTextSentences">-</b></div><div class="metric"><span>Audio queue</span><b id="ttsAudioQueue">-</b></div><div class="metric"><span>Audio bytes</span><b id="ttsAudioBytes">-</b></div><div class="metric"><span>Spoken</span><b id="ttsSpoken">-</b></div></div>
+<div class="card"><h3>LLM</h3><div class="metric"><span>Configured</span><b id="llmConfigured">-</b></div><div class="metric"><span>State</span><b id="llmState">-</b></div><div class="metric"><span>Model</span><b id="llmModel">-</b></div><div class="metric"><span>Error</span><b id="llmError">-</b></div></div>
 <div class="card full"><h3>Available APIs</h3>
 <details class="apiItem"><summary><span>Status</span><b>GET /api/status</b></summary><div class="apiParams"><div class="metric"><span>Parameters</span><b>None</b></div><div class="metric"><span>Returns</span><b>Firmware, WiFi, face and motor state</b></div></div></details>
 <details class="apiItem"><summary><span>Face</span><b>POST /api/face</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"face":"happy"}</code></b></div><div class="metric"><span>face</span><b>neutral, happy, sad, angry, sleepy, surprised</b></div></div></details>
 <details class="apiItem"><summary><span>Motor</span><b>POST /api/motor</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"pan":0,"tilt":45,"speed":300}</code></b></div><div class="metric"><span>pan</span><b>Required integer degrees</b></div><div class="metric"><span>tilt</span><b>Required integer degrees</b></div><div class="metric"><span>speed</span><b>Optional integer, default motion speed</b></div></div></details>
 <details class="apiItem"><summary><span>Motion</span><b>POST /api/motion</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"motion":"nod"}</code></b></div><div class="metric"><span>motion</span><b>nod, shake, center</b></div></div></details>
 <details class="apiItem"><summary><span>TTS</span><b>POST /api/tts</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"text":"hello","interrupt":true}</code></b></div><div class="metric"><span>Options</span><b>voice, rate, volume, pitch, interrupt</b></div><div class="metric"><span>Status</span><b>GET /api/tts</b></div><div class="metric"><span>Stop</span><b>POST /api/tts/stop</b></div></div></details>
+<details class="apiItem"><summary><span>LLM Config</span><b>GET/POST /api/llm</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"base_url":"https://api.deepseek.com","chat_path":"/chat/completions","model":"deepseek-v4-flash"}</code></b></div><div class="metric"><span>Options</span><b>api_key, system_prompt, thinking, temperature, max_tokens, tls_verify</b></div></div></details>
+<details class="apiItem"><summary><span>Chat</span><b>POST /api/chat</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"message":"hello","speak":true,"interrupt_tts":true}</code></b></div><div class="metric"><span>Status</span><b>GET /api/chat</b></div><div class="metric"><span>Stop</span><b>POST /api/chat/stop</b></div><div class="metric"><span>Returns</span><b>partial_text, text_queue_bytes, audio_queue_size, spoken_count</b></div></div></details>
 <details class="apiItem"><summary><span>WiFi</span><b>POST /api/wifi</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"ssid":"Network","password":"secret"}</code></b></div><div class="metric"><span>ssid</span><b>Required WiFi network name</b></div><div class="metric"><span>password</span><b>Optional for open networks</b></div><div class="metric"><span>Also accepts</span><b>Form fields ssid and password</b></div></div></details>
 </div>
+</div>
+</section>
+<section class="panel" id="chat">
+<div class="grid">
+<div class="card wide"><h3>Cloud Chat</h3><div class="stack"><div class="field"><label for="chatMessage">Message</label><textarea id="chatMessage" maxlength="2048">你好，请用一句话介绍你自己。</textarea></div><div class="miniGrid"><label class="check"><input id="chatSpeak" type="checkbox" checked>Speak reply</label><label class="check"><input id="chatInterrupt" type="checkbox" checked>Interrupt current audio</label><div class="field"><label for="chatVoice">Voice</label><input id="chatVoice" value="zh-CN-XiaoxiaoNeural" maxlength="120"></div><div class="field"><label for="chatRate">Rate</label><input id="chatRate" value="+0%" maxlength="8"></div></div><div class="actions"><button class="btn" id="chatSendBtn">Send</button><button class="btn danger" id="chatStopBtn">Stop</button><button class="action" id="chatStatusBtn">Chat status</button></div></div></div>
+<div class="card wide"><h3>Reply</h3><div class="chatTranscript" id="chatTranscript"></div></div>
+<div class="card"><h3>Chat State</h3><div class="metric"><span>State</span><b id="chatState">-</b></div><div class="metric"><span>Text bytes</span><b id="chatTextBytes">-</b></div><div class="metric"><span>Text sentences</span><b id="chatTextSentences">-</b></div><div class="metric"><span>Audio queue</span><b id="chatAudioQueue">-</b></div><div class="metric"><span>Queued</span><b id="chatQueued">-</b></div><div class="metric"><span>Spoken</span><b id="chatSpoken">-</b></div><div class="metric"><span>Error</span><b id="chatError">-</b></div></div>
+<div class="card"><h3>Speech Options</h3><div class="stack"><div class="field"><label for="chatVolume">Prosody volume</label><input id="chatVolume" value="+0%" maxlength="8"></div><div class="field"><label for="chatPitch">Pitch</label><input id="chatPitch" value="+0Hz" maxlength="8"></div></div></div>
 </div>
 </section>
 <section class="panel" id="test">
@@ -139,6 +156,7 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 <section class="panel" id="config">
 <div class="grid">
 <div class="card wide"><h3>WiFi Setup</h3><div class="stack"><div class="notice">Saving WiFi credentials makes StackChan reconnect. Watch the device screen for the new IP address.</div><div class="field"><label for="ssid">SSID</label><input id="ssid" maxlength="32" autocomplete="off"></div><div class="field"><label for="password">Password</label><input id="password" type="password" maxlength="64"></div><div><button class="btn" id="wifiBtn">Save WiFi</button></div></div></div>
+<div class="card wide"><h3>LLM Setup</h3><div class="stack"><div class="field"><label for="llmBaseUrl">Base URL</label><input id="llmBaseUrl" maxlength="120" placeholder="https://api.deepseek.com"></div><div class="field"><label for="llmChatPath">Chat path</label><input id="llmChatPath" maxlength="80" placeholder="/chat/completions"></div><div class="field"><label for="llmApiKey">API key</label><input id="llmApiKey" type="password" maxlength="160" placeholder="Leave blank to keep existing key"></div><div class="field"><label for="llmModelInput">Model</label><input id="llmModelInput" maxlength="80" placeholder="deepseek-v4-flash"></div><div class="field"><label for="llmSystemPrompt">System prompt</label><textarea id="llmSystemPrompt" maxlength="512"></textarea></div><div class="miniGrid"><div class="field"><label for="llmThinking">Thinking</label><input id="llmThinking" maxlength="24" placeholder="disabled"></div><div class="field"><label for="llmTemperature">Temperature</label><input id="llmTemperature" type="number" min="0" max="2" step="0.1"></div><div class="field"><label for="llmMaxTokens">Max tokens</label><input id="llmMaxTokens" type="number" min="1" max="4096" step="1"></div><label class="check"><input id="llmTlsVerify" type="checkbox">Verify TLS</label></div><div class="actions"><button class="btn" id="llmLoadBtn">Load LLM</button><button class="btn secondary" id="llmSaveBtn">Save LLM</button></div></div></div>
 <div class="card"><h3>Setup AP</h3><div class="metric"><span>SSID</span><b id="apSsid">-</b></div><div class="metric"><span>IP</span><b id="apIp">-</b></div><p class="muted">Use the setup AP if the device is not yet on your LAN.</p></div>
 </div>
 </section>
@@ -152,7 +170,7 @@ const $=id=>document.getElementById(id);
 const nav=[...document.querySelectorAll(".nav button")];
 const endpoint=$("endpoint");
 const logEl=$("log");
-const state={base:"",timer:null};
+const state={base:"",timer:null,chatTimer:null};
 function defaultBase(){return location.protocol.startsWith("http")?location.origin:"";}
 endpoint.value=defaultBase();
 function log(msg,data){const time=new Date().toLocaleTimeString();let line="["+time+"] "+msg;if(data)line+=" "+JSON.stringify(data);logEl.textContent=line+"\n"+logEl.textContent;}
@@ -161,7 +179,22 @@ async function api(path,opts={}){const res=await fetch(baseUrl()+path,{headers:{
 function fmtMs(ms){if(!ms&&ms!==0)return "-";const s=Math.floor(ms/1000);const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);return h+"h "+m+"m "+(s%60)+"s";}
 function text(id,value){$(id).textContent=(value===undefined||value===null||value==="")?"-":value;}
 function setConnected(ok,msg){$("connDot").className="dot "+(ok?"ok":"warn");$("connText").textContent=msg;}
-function renderStatus(d){text("fwName",d.firmware&&d.firmware.name);text("fwVersion",d.firmware&&d.firmware.version);text("uptime",fmtMs(d.firmware&&d.firmware.uptime_ms));text("wifiMode",d.wifi&&d.wifi.mode);text("wifiSsid",d.wifi&&d.wifi.ssid);text("wifiIp",d.wifi&&d.wifi.ip);text("wifiRssi",d.wifi&&d.wifi.rssi);text("faceState",d.face&&d.face.current);text("panState",d.motor?d.motor.pan+" deg":"-");text("tiltState",d.motor?d.motor.tilt+" deg":"-");text("movingState",d.motor&&d.motor.moving?"yes":"no");text("ttsState",d.tts&&d.tts.state);text("ttsVoice",d.tts&&d.tts.voice);text("ttsError",d.tts&&d.tts.last_error);text("apSsid",d.wifi&&d.wifi.setup_ap_ssid);text("apIp",d.wifi&&d.wifi.setup_ap_ip);$("rawJson").textContent=JSON.stringify(d,null,2);if(d.motor){$("pan").value=Math.round(d.motor.pan);$("tilt").value=Math.round(d.motor.tilt);syncRanges();}if(d.tts&&d.tts.voice&&(!$("ttsVoiceInput").value||$("ttsVoiceInput").value==="zh-CN-XiaoxiaoNeural"))$("ttsVoiceInput").value=d.tts.voice;setConnected(true,d.wifi&&d.wifi.connected?"LAN connected to "+(d.wifi.ip||baseUrl()):"API reachable in "+((d.wifi&&d.wifi.mode)||"device")+" mode");}
+function renderStatus(d){
+text("fwName",d.firmware&&d.firmware.name);text("fwVersion",d.firmware&&d.firmware.version);text("uptime",fmtMs(d.firmware&&d.firmware.uptime_ms));
+text("wifiMode",d.wifi&&d.wifi.mode);text("wifiSsid",d.wifi&&d.wifi.ssid);text("wifiIp",d.wifi&&d.wifi.ip);text("wifiRssi",d.wifi&&d.wifi.rssi);
+text("faceState",d.face&&d.face.current);text("panState",d.motor?d.motor.pan+" deg":"-");text("tiltState",d.motor?d.motor.tilt+" deg":"-");text("movingState",d.motor&&d.motor.moving?"yes":"no");
+if(d.tts){renderTtsStatus(d.tts);}
+if(d.llm){text("llmConfigured",d.llm.configured?"yes":"no");text("llmState",d.llm.state);text("llmModel",d.llm.model);text("llmError",d.llm.last_error);}
+text("apSsid",d.wifi&&d.wifi.setup_ap_ssid);text("apIp",d.wifi&&d.wifi.setup_ap_ip);
+$("rawJson").textContent=JSON.stringify(d,null,2);
+if(d.motor){$("pan").value=Math.round(d.motor.pan);$("tilt").value=Math.round(d.motor.tilt);syncRanges();}
+if(d.tts&&d.tts.voice&&(!$("ttsVoiceInput").value||$("ttsVoiceInput").value==="zh-CN-XiaoxiaoNeural"))$("ttsVoiceInput").value=d.tts.voice;
+if(d.tts&&d.tts.voice&&(!$("chatVoice").value||$("chatVoice").value==="zh-CN-XiaoxiaoNeural"))$("chatVoice").value=d.tts.voice;
+setConnected(true,d.wifi&&d.wifi.connected?"LAN connected to "+(d.wifi.ip||baseUrl()):"API reachable in "+((d.wifi&&d.wifi.mode)||"device")+" mode");
+}
+function renderTtsStatus(tts){text("ttsState",tts.state);text("ttsVoice",tts.voice);text("ttsError",tts.last_error);text("ttsTextBytes",tts.text_queue_bytes);text("ttsTextSentences",tts.text_queue_sentences);text("ttsAudioQueue",tts.audio_queue_size);text("ttsAudioBytes",tts.audio_bytes);text("ttsSpoken",tts.spoken_count);}
+function renderChatStatus(chat){text("chatState",chat.state);text("chatTextBytes",chat.text_queue_bytes);text("chatTextSentences",chat.text_queue_sentences);text("chatAudioQueue",chat.audio_queue_size);text("chatQueued",chat.queued_count);text("chatSpoken",chat.spoken_count);text("chatError",chat.last_error);if(chat.partial_text!==undefined)$("chatTranscript").textContent=chat.partial_text;}
+function renderLlmConfig(d){const llm=d.llm||{};$("llmBaseUrl").value=llm.base_url||"";$("llmChatPath").value=llm.chat_path||"";$("llmModelInput").value=llm.model||"";$("llmSystemPrompt").value=llm.system_prompt||"";$("llmThinking").value=llm.thinking||"";$("llmTemperature").value=llm.temperature??"";$("llmMaxTokens").value=llm.max_tokens??"";$("llmTlsVerify").checked=!!llm.tls_verify;$("llmApiKey").value="";}
 async function refresh(){try{const d=await api("/api/status");renderStatus(d);log("status ok");return d;}catch(e){setConnected(false,e.message||e.error||"Connection failed");log("status failed",e);throw e;}}
 function startPolling(){clearInterval(state.timer);state.timer=setInterval(()=>refresh().catch(()=>{}),5000);}
 function syncRanges(){["pan","tilt","speed"].forEach(id=>$(id+"Out").textContent=$(id).value);}
@@ -174,17 +207,24 @@ $("moveBtn").addEventListener("click",async()=>{try{const body={pan:+$("pan").va
 $("centerBtn").addEventListener("click",async()=>{try{const d=await api("/api/motor",{method:"POST",body:JSON.stringify({pan:0,tilt:45,speed:+$("speed").value})});log("motor centered",d);refresh().catch(()=>{});}catch(e){log("center failed",e);}});
 $("ttsSpeakBtn").addEventListener("click",async()=>{const body={text:$("ttsText").value.trim(),voice:$("ttsVoiceInput").value.trim()||"zh-CN-XiaoxiaoNeural",rate:$("ttsRate").value.trim()||"+0%",volume:$("ttsVolume").value.trim()||"+0%",pitch:$("ttsPitch").value.trim()||"+0Hz",interrupt:$("ttsInterrupt").checked};if(!body.text){log("tts failed",{error:"missing_text"});return;}try{const d=await api("/api/tts",{method:"POST",body:JSON.stringify(body)});log("tts started",d);refresh().catch(()=>{});setTimeout(()=>refresh().catch(()=>{}),2500);}catch(e){log("tts failed",e);refresh().catch(()=>{});}});
 $("ttsStopBtn").addEventListener("click",async()=>{try{const d=await api("/api/tts/stop",{method:"POST",body:"{}"});log("tts stopped",d);refresh().catch(()=>{});}catch(e){log("tts stop failed",e);refresh().catch(()=>{});}});
-$("ttsStatusBtn").addEventListener("click",async()=>{try{const d=await api("/api/tts");log("tts status",d);if(d.tts){text("ttsState",d.tts.state);text("ttsVoice",d.tts.voice);text("ttsError",d.tts.last_error);}}catch(e){log("tts status failed",e);}});
+async function pollChat(keepGoing=false){try{const d=await api("/api/chat");renderChatStatus(d);log("chat status",d);const active=["streaming","queued","speaking","synthesizing","playing"].includes(d.state);if(keepGoing&&active){clearTimeout(state.chatTimer);state.chatTimer=setTimeout(()=>pollChat(true),900);}else if(!active){clearTimeout(state.chatTimer);refresh().catch(()=>{});}return d;}catch(e){log("chat status failed",e);throw e;}}
+$("ttsStatusBtn").addEventListener("click",async()=>{try{const d=await api("/api/tts");log("tts status",d);if(d.tts)renderTtsStatus(d.tts);}catch(e){log("tts status failed",e);}});
+$("chatSendBtn").addEventListener("click",async()=>{const body={message:$("chatMessage").value.trim(),speak:$("chatSpeak").checked,interrupt_tts:$("chatInterrupt").checked,voice:$("chatVoice").value.trim()||"zh-CN-XiaoxiaoNeural",rate:$("chatRate").value.trim()||"+0%",volume:$("chatVolume").value.trim()||"+0%",pitch:$("chatPitch").value.trim()||"+0Hz"};if(!body.message){log("chat failed",{error:"missing_message"});return;}try{$("chatTranscript").textContent="";const d=await api("/api/chat",{method:"POST",body:JSON.stringify(body)});log("chat started",d);clearTimeout(state.chatTimer);state.chatTimer=setTimeout(()=>pollChat(true),500);}catch(e){log("chat failed",e);pollChat(false).catch(()=>{});}});
+$("chatStopBtn").addEventListener("click",async()=>{try{const d=await api("/api/chat/stop",{method:"POST",body:"{}"});log("chat stopped",d);clearTimeout(state.chatTimer);pollChat(false).catch(()=>{});refresh().catch(()=>{});}catch(e){log("chat stop failed",e);}});
+$("chatStatusBtn").addEventListener("click",()=>pollChat(false).catch(()=>{}));
+$("llmLoadBtn").addEventListener("click",async()=>{try{const d=await api("/api/llm");renderLlmConfig(d);log("llm loaded",{model:d.llm&&d.llm.model,has_api_key:d.llm&&d.llm.has_api_key});}catch(e){log("llm load failed",e);}});
+$("llmSaveBtn").addEventListener("click",async()=>{const body={base_url:$("llmBaseUrl").value.trim(),chat_path:$("llmChatPath").value.trim(),model:$("llmModelInput").value.trim(),system_prompt:$("llmSystemPrompt").value,thinking:$("llmThinking").value.trim(),temperature:+$("llmTemperature").value,max_tokens:+$("llmMaxTokens").value,tls_verify:$("llmTlsVerify").checked};const key=$("llmApiKey").value.trim();if(key)body.api_key=key;if(!$("llmTemperature").value)delete body.temperature;if(!$("llmMaxTokens").value)delete body.max_tokens;try{const d=await api("/api/llm",{method:"POST",body:JSON.stringify(body)});log("llm saved",{model:d.llm&&d.llm.model,has_api_key:d.llm&&d.llm.has_api_key});$("llmApiKey").value="";refresh().catch(()=>{});}catch(e){log("llm save failed",e);}});
 $("wifiBtn").addEventListener("click",async()=>{try{const body={ssid:$("ssid").value,password:$("password").value};const d=await api("/api/wifi",{method:"POST",body:JSON.stringify(body)});log("wifi saved",d);setConnected(false,"Reconnecting");}catch(e){log("wifi failed",e);}});
 syncRanges();
-if(endpoint.value)refresh().then(startPolling).catch(()=>{});else log("enter device endpoint");
+if(endpoint.value){refresh().then(startPolling).then(()=>$("llmLoadBtn").click()).catch(()=>{});}else log("enter device endpoint");
 </script>
 </body>
 </html>)STACKCHAN_HTML";
 }  // namespace
 
 void HttpApi::begin(DeviceConfig& config, StackChanWifiManager& wifiManager, MotionController& motionController,
-                    FaceRenderer& faceRenderer, DisplayStatus& displayStatus, TtsController& ttsController)
+                    FaceRenderer& faceRenderer, DisplayStatus& displayStatus, TtsController& ttsController,
+                    LlmController& llmController)
 {
     config_           = &config;
     wifiManager_      = &wifiManager;
@@ -192,6 +232,7 @@ void HttpApi::begin(DeviceConfig& config, StackChanWifiManager& wifiManager, Mot
     faceRenderer_     = &faceRenderer;
     displayStatus_    = &displayStatus;
     ttsController_    = &ttsController;
+    llmController_    = &llmController;
     registerRoutes();
     server_.begin();
     Serial.println("[http] server started on port 80");
@@ -220,6 +261,14 @@ void HttpApi::registerRoutes()
     server_.on("/api/tts", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/tts/stop", HTTP_POST, [this]() { handleTtsStop(); });
     server_.on("/api/tts/stop", HTTP_OPTIONS, [this]() { handleOptions(); });
+    server_.on("/api/llm", HTTP_GET, [this]() { handleLlmConfig(); });
+    server_.on("/api/llm", HTTP_POST, [this]() { handleSaveLlmConfig(); });
+    server_.on("/api/llm", HTTP_OPTIONS, [this]() { handleOptions(); });
+    server_.on("/api/chat", HTTP_GET, [this]() { handleChatStatus(); });
+    server_.on("/api/chat", HTTP_POST, [this]() { handleChat(); });
+    server_.on("/api/chat", HTTP_OPTIONS, [this]() { handleOptions(); });
+    server_.on("/api/chat/stop", HTTP_POST, [this]() { handleChatStop(); });
+    server_.on("/api/chat/stop", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/wifi", HTTP_POST, [this]() { handleWifi(); });
     server_.on("/api/wifi", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.onNotFound([this]() { handleNotFound(); });
@@ -251,6 +300,19 @@ void HttpApi::handleStatus()
     doc["tts"]["voice"]           = tts.voice;
     doc["tts"]["last_error"]      = tts.lastError;
     doc["tts"]["audio_bytes"]     = tts.audioBytes;
+    doc["tts"]["text_queue_bytes"]     = tts.textQueueBytes;
+    doc["tts"]["text_queue_sentences"] = tts.textQueueSentences;
+    doc["tts"]["audio_queue_size"]     = tts.audioQueueSize;
+    doc["tts"]["spoken_count"]         = tts.spokenCount;
+    doc["tts"]["queued_count"]         = tts.queuedCount;
+    const auto llm                = llmController_->status();
+    LlmConfig llmConfig;
+    config_->getLlmConfig(llmConfig);
+    doc["llm"]["configured"]      = !llmConfig.baseUrl.isEmpty() && !llmConfig.apiKey.isEmpty() && !llmConfig.model.isEmpty();
+    doc["llm"]["state"]           = llm.state;
+    doc["llm"]["model"]           = llm.model.isEmpty() ? llmConfig.model : llm.model;
+    doc["llm"]["last_error"]      = llm.lastError;
+    doc["llm"]["updated_ms"]      = llm.updatedMs;
 
     sendJson(doc);
 }
@@ -338,6 +400,11 @@ void HttpApi::handleTtsStatus()
     response["tts"]["last_error"]  = tts.lastError;
     response["tts"]["audio_bytes"] = tts.audioBytes;
     response["tts"]["updated_ms"]  = tts.updatedMs;
+    response["tts"]["text_queue_bytes"]     = tts.textQueueBytes;
+    response["tts"]["text_queue_sentences"] = tts.textQueueSentences;
+    response["tts"]["audio_queue_size"]     = tts.audioQueueSize;
+    response["tts"]["spoken_count"]         = tts.spokenCount;
+    response["tts"]["queued_count"]         = tts.queuedCount;
     sendJson(response);
 }
 
@@ -390,6 +457,158 @@ void HttpApi::handleTtsStop()
     response["ok"]           = true;
     response["tts"]["state"] = tts.state;
     response["tts"]["voice"] = tts.voice;
+    sendJson(response);
+}
+
+void HttpApi::handleLlmConfig()
+{
+    LlmConfig config;
+    if (!config_->getLlmConfig(config)) {
+        sendError(500, "config_read_failed", "LLM config could not be read");
+        return;
+    }
+
+    JsonDocument response;
+    response["ok"] = true;
+    response["llm"]["base_url"] = config.baseUrl;
+    response["llm"]["chat_path"] = config.chatPath;
+    response["llm"]["has_api_key"] = !config.apiKey.isEmpty();
+    response["llm"]["model"] = config.model;
+    response["llm"]["system_prompt"] = config.systemPrompt;
+    response["llm"]["thinking"] = config.thinkingType;
+    response["llm"]["temperature"] = config.temperature;
+    response["llm"]["max_tokens"] = config.maxTokens;
+    response["llm"]["tls_verify"] = config.tlsVerify;
+    sendJson(response);
+}
+
+void HttpApi::handleSaveLlmConfig()
+{
+    JsonDocument body;
+    if (!parseJsonBody(body)) {
+        sendError(400, "invalid_json", "Request body must be JSON");
+        return;
+    }
+
+    LlmConfig config;
+    config_->getLlmConfig(config);
+    if (body["base_url"].is<const char*>()) {
+        config.baseUrl = body["base_url"].as<String>();
+    }
+    if (body["chat_path"].is<const char*>()) {
+        config.chatPath = body["chat_path"].as<String>();
+    }
+    if (body["api_key"].is<const char*>()) {
+        config.apiKey = body["api_key"].as<String>();
+    }
+    if (body["model"].is<const char*>()) {
+        config.model = body["model"].as<String>();
+    }
+    if (body["system_prompt"].is<const char*>()) {
+        config.systemPrompt = body["system_prompt"].as<String>();
+    }
+    if (body["thinking"].is<const char*>()) {
+        config.thinkingType = body["thinking"].as<String>();
+    }
+    if (body["temperature"].is<float>() || body["temperature"].is<int>()) {
+        config.temperature = body["temperature"].as<float>();
+    }
+    if (body["max_tokens"].is<int>()) {
+        config.maxTokens = body["max_tokens"];
+    }
+    if (body["tls_verify"].is<bool>()) {
+        config.tlsVerify = body["tls_verify"];
+    }
+
+    if (!config_->saveLlmConfig(config)) {
+        sendError(400, "invalid_llm_config", "LLM config was not accepted");
+        return;
+    }
+
+    JsonDocument response;
+    response["ok"] = true;
+    response["llm"]["base_url"] = config.baseUrl;
+    response["llm"]["chat_path"] = config.chatPath;
+    response["llm"]["has_api_key"] = !config.apiKey.isEmpty();
+    response["llm"]["model"] = config.model;
+    sendJson(response);
+}
+
+void HttpApi::handleChatStatus()
+{
+    const auto llm = llmController_->status();
+    const auto tts = ttsController_->status();
+    String state = llm.state;
+    if ((llm.state == "done" || llm.state == "idle") &&
+        (tts.state == "playing" || tts.state == "synthesizing" || tts.state == "queued")) {
+        state = tts.state == "playing" ? "speaking" : "queued";
+    }
+
+    JsonDocument response;
+    response["ok"] = true;
+    response["state"] = state;
+    response["partial_text"] = llm.partialText;
+    response["text_queue_bytes"] = tts.textQueueBytes;
+    response["text_queue_sentences"] = tts.textQueueSentences;
+    response["audio_queue_size"] = tts.audioQueueSize;
+    response["spoken_count"] = tts.spokenCount;
+    response["queued_count"] = llm.queuedCount;
+    response["last_error"] = llm.lastError.isEmpty() ? tts.lastError : llm.lastError;
+    response["updated_ms"] = llm.updatedMs;
+    sendJson(response);
+}
+
+void HttpApi::handleChat()
+{
+    JsonDocument body;
+    if (!parseJsonBody(body)) {
+        sendError(400, "invalid_json", "Request body must be JSON");
+        return;
+    }
+
+    LlmChatRequest request;
+    request.message = body["message"] | "";
+    request.speak = body["speak"] | true;
+    request.interruptTts = body["interrupt_tts"] | true;
+    request.voice = body["voice"] | "zh-CN-XiaoxiaoNeural";
+    request.rate = body["rate"] | "+0%";
+    request.volume = body["volume"] | "+0%";
+    request.pitch = body["pitch"] | "+0Hz";
+
+    String error;
+    if (!llmController_->chat(request, error)) {
+        int status = 400;
+        if (error == "llm_busy" || error == "llm_stop_timeout") {
+            status = 429;
+        } else if (error == "llm_not_configured") {
+            status = 503;
+        }
+        sendError(status, error, "Chat command rejected");
+        return;
+    }
+
+    const auto llm = llmController_->status();
+    JsonDocument response;
+    response["ok"] = true;
+    response["state"] = llm.state;
+    response["model"] = llm.model;
+    sendJson(response, 202);
+}
+
+void HttpApi::handleChatStop()
+{
+    String error;
+    const bool llmStopped = llmController_->stop(error);
+    String ttsError;
+    ttsController_->stop(ttsError);
+    if (!llmStopped && error != "llm_idle") {
+        sendError(400, error, "Chat stop command rejected");
+        return;
+    }
+
+    JsonDocument response;
+    response["ok"] = true;
+    response["state"] = llmController_->status().state;
     sendJson(response);
 }
 

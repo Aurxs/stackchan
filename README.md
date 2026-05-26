@@ -12,6 +12,7 @@ Custom PlatformIO + Arduino firmware for M5Stack StackChan CoreS3.
 - Provides LAN HTTP JSON APIs for status, face, motor, motion, Edge TTS, and WiFi setup.
 - Applies motor angle and speed bounds before executing commands.
 - Plays Microsoft Edge TTS audio from API requests using the built-in speaker.
+- Supports OpenAI-compatible streaming chat with sentence-based TTS queue playback.
 
 ## Build
 
@@ -25,19 +26,29 @@ pio run
 pio run -t upload
 ```
 
-## Development WiFi Preset
+## Development Preset
 
-Create a local `wifi.dev.json` from `wifi.dev.example.json` to inject a WiFi preset during development builds.
+Create a local `dev.json` from `dev.example.json` to inject WiFi and LLM presets during development builds.
 
 ```json
 {
-  "ssid": "YOUR_2G_WIFI",
-  "password": "YOUR_PASSWORD",
-  "force": true
+  "wifi": {
+    "ssid": "YOUR_2G_WIFI",
+    "password": "YOUR_PASSWORD",
+    "force": true
+  },
+  "llm": {
+    "base_url": "https://api.deepseek.com",
+    "chat_path": "/chat/completions",
+    "api_key": "YOUR_API_KEY",
+    "model": "deepseek-v4-flash",
+    "thinking": "disabled",
+    "force": true
+  }
 }
 ```
 
-When `force` is `true`, the firmware overwrites the saved NVS WiFi credentials on boot. Set it to `false` after the device has saved the desired network, or remove `wifi.dev.json` for production builds. The real `wifi.dev.json` file is ignored by git.
+When `force` is `true` under `wifi` or `llm`, the firmware overwrites the saved NVS values on boot. Set it to `false` after the device has saved the desired settings, or remove `dev.json` for production builds. The real `dev.json` file is ignored by git.
 
 ## API Examples
 
@@ -53,3 +64,21 @@ curl -H 'Content-Type: application/json' -d '{"ssid":"YOUR_2G_WIFI","password":"
 ```
 
 `/api/tts` accepts optional `voice`, `rate`, `volume`, `pitch`, and `interrupt` fields. Defaults are `zh-CN-XiaoxiaoNeural`, `+0%`, `+0%`, `+0Hz`, and `false`.
+
+Configure an OpenAI-compatible cloud model:
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"base_url":"https://api.deepseek.com","chat_path":"/chat/completions","api_key":"YOUR_API_KEY","model":"deepseek-v4-flash","system_prompt":"You are StackChan. Keep replies short.","thinking":"disabled"}' \
+  http://DEVICE_IP/api/llm
+```
+
+Start streaming chat and sentence-by-sentence speech:
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"message":"Introduce yourself in one sentence.","speak":true,"interrupt_tts":true}' \
+  http://DEVICE_IP/api/chat
+```
+
+`GET /api/chat` returns the LLM/TTS queue state. `POST /api/chat/stop` stops the stream, clears queued text and queued audio, and stops current playback.

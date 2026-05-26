@@ -13,6 +13,7 @@
 - 提供状态、表情、舵机、动作、Edge TTS 和 WiFi 配置的 HTTP JSON API。
 - 执行舵机命令前会校验角度、速度范围，并对过快请求做限流。
 - 可以通过 API 调用 Microsoft Edge TTS，并用内置扬声器播放语音。
+- 可以配置 OpenAI-compatible 云端大模型，通过流式 Chat Completions 分句生成并排队朗读。
 
 ## 硬件与软件环境
 
@@ -61,31 +62,42 @@ curl -H 'Content-Type: application/json' \
   http://DEVICE_IP/api/wifi
 ```
 
-## 开发 WiFi 预设
+## 开发预设
 
-开发时可以从 `wifi.dev.example.json` 复制一份本地文件：
+开发时可以从 `dev.example.json` 复制一份本地文件：
 
 ```sh
-cp wifi.dev.example.json wifi.dev.json
+cp dev.example.json dev.json
 ```
 
-然后填入本地 2.4 GHz WiFi：
+然后填入本地 2.4 GHz WiFi 和 OpenAI-compatible LLM 配置：
 
 ```json
 {
-  "ssid": "YOUR_2G_WIFI",
-  "password": "YOUR_PASSWORD",
-  "force": true
+  "wifi": {
+    "ssid": "YOUR_2G_WIFI",
+    "password": "YOUR_PASSWORD",
+    "force": true
+  },
+  "llm": {
+    "base_url": "https://api.deepseek.com",
+    "chat_path": "/chat/completions",
+    "api_key": "YOUR_API_KEY",
+    "model": "deepseek-v4-flash",
+    "thinking": "disabled",
+    "force": true
+  }
 }
 ```
 
-构建时 `scripts/load_wifi_dev.py` 会读取 `wifi.dev.json` 并把预设注入固件。
+构建时 `scripts/load_dev_config.py` 会读取 `dev.json` 并把预设注入固件。
 
-- `force: true`：设备每次启动都会用该文件覆盖 NVS 中已保存的 WiFi。
-- `force: false`：仅在设备没有保存 WiFi 时作为默认值写入。
-- 生产构建前建议删除 `wifi.dev.json`，或把 `force` 改为 `false`。
+- `wifi.force: true`：设备每次启动都会用该文件覆盖 NVS 中已保存的 WiFi。
+- `llm.force: true`：设备每次启动都会用该文件覆盖 NVS 中已保存的 LLM 配置。
+- `llm.thinking: "disabled"`：DeepSeek V4 Pro 不输出 reasoning chunk，优先首句响应速度。
+- 生产构建前建议删除 `dev.json`，或把 `force` 改为 `false`。
 
-真实的 `wifi.dev.json` 已被 git 忽略，不应提交到仓库。
+真实的 `dev.json` 已被 git 忽略，不应提交到仓库。
 
 ## Web 控制台
 
@@ -200,6 +212,40 @@ curl -H 'Content-Type: application/json' \
   http://DEVICE_IP/api/tts/stop
 ```
 
+### 配置并调用云端大模型
+
+LLM 配置保存在设备 NVS 中。`api_key` 不会在查询接口中明文返回。
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"base_url":"https://api.deepseek.com","chat_path":"/chat/completions","api_key":"YOUR_API_KEY","model":"deepseek-v4-flash","system_prompt":"你是 StackChan，回答要简短。","thinking":"disabled"}' \
+  http://DEVICE_IP/api/llm
+```
+
+发起流式聊天并自动朗读：
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"message":"用一句话介绍你自己","speak":true,"interrupt_tts":true}' \
+  http://DEVICE_IP/api/chat
+```
+
+设备会边接收模型输出边按句切分。文本句子队列按 32KB 总字节数限流，音频队列最多保留 2 条待播放 MP3，播放完会释放对应音频内存。
+
+查询聊天与队列状态：
+
+```sh
+curl http://DEVICE_IP/api/chat
+```
+
+停止当前聊天和朗读队列：
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{}' \
+  http://DEVICE_IP/api/chat/stop
+```
+
 ### 设置 WiFi
 
 ```sh
@@ -238,10 +284,10 @@ curl -H 'Content-Type: application/json' \
 ├── include/              # PlatformIO include 目录
 ├── lib/                  # PlatformIO 本地库目录
 ├── scripts/              # 构建辅助脚本
-│   └── load_wifi_dev.py  # 开发 WiFi 预设注入脚本
+│   └── load_dev_config.py # 开发预设注入脚本
 ├── src/                  # 固件源码
 ├── test/                 # PlatformIO 测试目录
 ├── platformio.ini        # PlatformIO 项目配置
-├── wifi.dev.example.json # 开发 WiFi 配置示例
+├── dev.example.json      # 开发配置示例
 └── README.md             # 英文 README
 ```

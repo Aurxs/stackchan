@@ -2,6 +2,7 @@
 #include "display_status.h"
 #include "face_renderer.h"
 #include "http_api.h"
+#include "llm_controller.h"
 #include "motion_controller.h"
 #include "tts_controller.h"
 #include "wifi_manager.h"
@@ -15,6 +16,7 @@ MotionController motionController;
 FaceRenderer faceRenderer;
 DisplayStatus displayStatus;
 TtsController ttsController;
+LlmController llmController;
 HttpApi httpApi;
 
 namespace {
@@ -58,8 +60,10 @@ void setup()
     faceRenderer.begin();
     motionController.begin();
     ttsController.begin();
+    llmController.begin(deviceConfig, ttsController, displayStatus);
     wifiManager.begin(deviceConfig);
-    httpApi.begin(deviceConfig, wifiManager, motionController, faceRenderer, displayStatus, ttsController);
+    httpApi.begin(deviceConfig, wifiManager, motionController, faceRenderer, displayStatus, ttsController,
+                  llmController);
     updateNetworkScreen();
 }
 

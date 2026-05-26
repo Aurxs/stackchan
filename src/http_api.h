@@ -3,6 +3,7 @@
 #include "config.h"
 #include "display_status.h"
 #include "face_renderer.h"
+#include "llm_controller.h"
 #include "motion_controller.h"
 #include "tts_controller.h"
 #include "wifi_manager.h"
@@ -14,7 +15,8 @@
 class HttpApi {
 public:
     void begin(DeviceConfig& config, StackChanWifiManager& wifiManager, MotionController& motionController,
-               FaceRenderer& faceRenderer, DisplayStatus& displayStatus, TtsController& ttsController);
+               FaceRenderer& faceRenderer, DisplayStatus& displayStatus, TtsController& ttsController,
+               LlmController& llmController);
     void loop();
 
 private:
@@ -25,6 +27,7 @@ private:
     FaceRenderer* faceRenderer_              = nullptr;
     DisplayStatus* displayStatus_            = nullptr;
     TtsController* ttsController_             = nullptr;
+    LlmController* llmController_             = nullptr;
 
     void registerRoutes();
     void handleStatus();
@@ -34,6 +37,11 @@ private:
     void handleTtsStatus();
     void handleTts();
     void handleTtsStop();
+    void handleLlmConfig();
+    void handleSaveLlmConfig();
+    void handleChatStatus();
+    void handleChat();
+    void handleChatStop();
     void handleWifi();
     void handleRoot();
     void handleOptions();

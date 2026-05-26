@@ -566,6 +566,27 @@ bool validateProsody(const String& value, const char* suffix)
     }
     return true;
 }
+
+int safeTextCut(const String& text, int maxBytes)
+{
+    if (text.length() <= maxBytes) {
+        return text.length();
+    }
+    for (int i = maxBytes; i >= 320; --i) {
+        const char c = text[i - 1];
+        if (c == ' ' || c == '\n' || c == ',' || c == ';') {
+            return i;
+        }
+        if (i >= 3 && text.substring(i - 3, i) == "，") {
+            return i;
+        }
+    }
+    int cut = maxBytes;
+    while (cut > 0 && (static_cast<uint8_t>(text[cut]) & 0xC0) == 0x80) {
+        cut--;
+    }
+    return cut > 0 ? cut : maxBytes;
+}
 }  // namespace
 
 void TtsController::begin()
@@ -576,6 +597,12 @@ void TtsController::begin()
     M5.Speaker.setVolume(kSpeakerVolume);
     M5.Speaker.begin();
     setState(State::Idle);
+    if (!synthTask_) {
+        xTaskCreatePinnedToCore(synthThunk, "tts_synth", 12288, this, 3, &synthTask_, 1);
+    }
+    if (!playTask_) {
+        xTaskCreatePinnedToCore(playThunk, "tts_play", 8192, this, 3, &playTask_, 1);
+    }
 }
 
 bool TtsController::speak(const TtsRequest& request, String& error)
@@ -596,24 +623,55 @@ bool TtsController::speak(const TtsRequest& request, String& error)
         }
     }
 
-    if (!workerTask_) {
-        if (xTaskCreatePinnedToCore(workerThunk, "tts", 12288, this, 3, &workerTask_, 1) != pdPASS) {
-            workerTask_ = nullptr;
-            error = "task_create_failed";
+    String remaining = request.text;
+    bool queuedAny = false;
+    while (!remaining.isEmpty()) {
+        const int cut = safeTextCut(remaining, kMaxTextBytes);
+        TtsRequest chunk = request;
+        chunk.text = remaining.substring(0, cut);
+        chunk.text.trim();
+        chunk.interrupt = false;
+        remaining = remaining.substring(cut);
+        if (chunk.text.isEmpty()) {
+            continue;
+        }
+        if (!enqueue(chunk, error, 4000)) {
             return false;
         }
+        queuedAny = true;
     }
 
-    xSemaphoreTake(mutex_, portMAX_DELAY);
-    activeRequest_ = request;
-    lastError_ = "";
-    stopRequested_ = false;
-    updatedMs_ = millis();
-    state_ = State::Connecting;
-    xSemaphoreGive(mutex_);
-
-    xTaskNotifyGive(workerTask_);
+    if (!queuedAny) {
+        error = "missing_text";
+        return false;
+    }
     return true;
+}
+
+bool TtsController::enqueue(const TtsRequest& request, String& error, uint32_t timeoutMs)
+{
+    if (!validateRequest(request, error)) {
+        return false;
+    }
+
+    if (request.interrupt) {
+        requestStop();
+        waitUntilIdle(4000);
+    }
+
+    const uint32_t start = millis();
+    while (true) {
+        xSemaphoreTake(mutex_, portMAX_DELAY);
+        const bool ok = enqueueLocked(request, error);
+        xSemaphoreGive(mutex_);
+        if (ok) {
+            return true;
+        }
+        if (error != "text_queue_full" || timeoutMs == 0 || millis() - start >= timeoutMs) {
+            return false;
+        }
+        delay(25);
+    }
 }
 
 bool TtsController::stop(String& error)
@@ -637,63 +695,130 @@ TtsStatus TtsController::status() const
 bool TtsController::isBusy() const
 {
     xSemaphoreTake(mutex_, portMAX_DELAY);
-    const bool busy = state_ == State::Connecting || state_ == State::Synthesizing || state_ == State::Playing ||
-                      state_ == State::Stopping;
+    const bool busy = synthesizing_ || playing_ || textQueue_.size() > 0 || audioQueueCount_ > 0;
     xSemaphoreGive(mutex_);
     return busy;
 }
 
-void TtsController::workerThunk(void* arg)
+void TtsController::synthThunk(void* arg)
 {
-    static_cast<TtsController*>(arg)->workerLoop();
+    static_cast<TtsController*>(arg)->synthLoop();
 }
 
-void TtsController::workerLoop()
+void TtsController::playThunk(void* arg)
+{
+    static_cast<TtsController*>(arg)->playLoop();
+}
+
+void TtsController::synthLoop()
 {
     while (true) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        if (shouldStop()) {
+            delay(20);
+            continue;
+        }
 
+        TtsRequest request;
+        if (!popTextRequest(request)) {
+            delay(20);
+            continue;
+        }
+
+        while (!shouldStop()) {
+            xSemaphoreTake(mutex_, portMAX_DELAY);
+            const bool hasSpace = audioQueueCount_ < kMaxAudioQueueItems;
+            xSemaphoreGive(mutex_);
+            if (hasSpace) {
+                break;
+            }
+            delay(25);
+        }
+
+        const uint32_t now = millis();
+        if (lastSynthesisAtMs_ > 0 && now - lastSynthesisAtMs_ < kMinSynthesisIntervalMs) {
+            delay(kMinSynthesisIntervalMs - (now - lastSynthesisAtMs_));
+        }
+
+        resetAudioBuffer();
         xSemaphoreTake(mutex_, portMAX_DELAY);
-        const TtsRequest request = activeRequest_;
+        activeRequest_ = request;
+        synthesizing_ = true;
+        state_ = State::Synthesizing;
+        updatedMs_ = millis();
         xSemaphoreGive(mutex_);
 
-        runRequest(request);
+        String error;
+        const bool ok = synthesize(request, error);
+        lastSynthesisAtMs_ = millis();
+
+        xSemaphoreTake(mutex_, portMAX_DELAY);
+        synthesizing_ = false;
+        xSemaphoreGive(mutex_);
+
+        if (ok && audioSize_ > 0 && !shouldStop()) {
+            uint8_t* data = audioData_;
+            const size_t size = audioSize_;
+            audioData_ = nullptr;
+            audioSize_ = 0;
+            audioCapacity_ = 0;
+            if (!pushAudioItem(data, size, error)) {
+                heap_caps_free(data);
+                setError(error);
+            } else {
+                consecutiveSynthErrors_ = 0;
+            }
+        } else {
+            releaseAudioBuffer();
+            if (!shouldStop() && !error.isEmpty()) {
+                consecutiveSynthErrors_++;
+                Serial.printf("[tts] sentence skipped: %s\n", error.c_str());
+                if (consecutiveSynthErrors_ >= 3) {
+                    setError(error);
+                    requestStop();
+                }
+            }
+        }
     }
 }
 
-void TtsController::runRequest(const TtsRequest& request)
+void TtsController::playLoop()
 {
-    resetAudioBuffer();
-
-    String error;
-    if (!synthesize(request, error)) {
-        if (shouldStop()) {
-            setState(State::Idle);
-        } else if (!error.isEmpty()) {
-            setError(error);
+    while (true) {
+        AudioQueueItem item;
+        if (!popAudioItem(item)) {
+            if (!isBusy()) {
+                setState(State::Idle);
+            }
+            delay(20);
+            continue;
         }
-        releaseAudioBuffer();
-        return;
-    }
 
-    if (shouldStop()) {
-        releaseAudioBuffer();
-        setState(State::Idle);
-        return;
-    }
+        xSemaphoreTake(mutex_, portMAX_DELAY);
+        playing_ = true;
+        playingAudioBytes_ = item.size;
+        state_ = State::Playing;
+        updatedMs_ = millis();
+        xSemaphoreGive(mutex_);
 
-    if (!playMp3(error)) {
-        releaseAudioBuffer();
-        if (shouldStop()) {
-            setState(State::Idle);
-        } else {
+        String error;
+        const bool ok = playMp3(item.data, item.size, error);
+        if (item.data) {
+            heap_caps_free(item.data);
+        }
+
+        xSemaphoreTake(mutex_, portMAX_DELAY);
+        playing_ = false;
+        playingAudioBytes_ = 0;
+        if (ok && !stopRequested_) {
+            spokenCount_++;
+        }
+        updatedMs_ = millis();
+        xSemaphoreGive(mutex_);
+
+        if (!ok && !shouldStop()) {
             setError(error.isEmpty() ? "playback_failed" : error);
         }
-        return;
     }
-
-    releaseAudioBuffer();
-    setState(State::Idle);
 }
 
 bool TtsController::synthesize(const TtsRequest& request, String& error)
@@ -795,31 +920,45 @@ bool TtsController::synthesize(const TtsRequest& request, String& error)
     return error.isEmpty();
 }
 
-bool TtsController::playMp3(String& error)
+bool TtsController::playMp3(const uint8_t* data, size_t size, String& error)
 {
-    setState(State::Playing);
+    if (!data || size == 0) {
+        error = "no_audio";
+        return false;
+    }
+
     M5.Speaker.begin();
     M5.Speaker.setVolume(kSpeakerVolume);
     M5.Speaker.stop(kSpeakerChannel);
 
-    MemoryAudioFileSource source(audioData_, static_cast<uint32_t>(audioSize_));
-    AudioOutputM5Speaker output(&M5.Speaker, kSpeakerChannel);
-    AudioGeneratorMP3 mp3;
+    MemoryAudioFileSource source(data, static_cast<uint32_t>(size));
+    auto* output = new AudioOutputM5Speaker(&M5.Speaker, kSpeakerChannel);
+    auto* mp3 = new AudioGeneratorMP3();
+    if (!output || !mp3) {
+        delete output;
+        delete mp3;
+        error = "play_alloc_failed";
+        return false;
+    }
 
-    if (!mp3.begin(&source, &output)) {
+    if (!mp3->begin(&source, output)) {
+        delete mp3;
+        delete output;
         error = "mp3_begin_failed";
         return false;
     }
 
-    while (mp3.isRunning() && !shouldStop()) {
-        if (!mp3.loop()) {
+    while (mp3->isRunning() && !shouldStop()) {
+        if (!mp3->loop()) {
             break;
         }
         delay(1);
     }
 
-    mp3.stop();
-    output.stop();
+    mp3->stop();
+    output->stop();
+    delete mp3;
+    delete output;
     return !shouldStop();
 }
 
@@ -828,6 +967,7 @@ void TtsController::requestStop()
     void* client = nullptr;
     xSemaphoreTake(mutex_, portMAX_DELAY);
     stopRequested_ = true;
+    clearQueuesLocked();
     client = websocketClient_;
     if (state_ != State::Idle && state_ != State::Error) {
         state_ = State::Stopping;
@@ -839,6 +979,97 @@ void TtsController::requestStop()
     if (client) {
         esp_websocket_client_stop(static_cast<esp_websocket_client_handle_t>(client));
     }
+    releaseAudioBuffer();
+}
+
+bool TtsController::enqueueLocked(const TtsRequest& request, String& error)
+{
+    const size_t requestBytes = request.text.length();
+    if (requestBytes > kMaxTextBytes) {
+        error = "text_too_large";
+        return false;
+    }
+    if (textQueueBytes_ + requestBytes > kMaxTextQueueBytes) {
+        error = "text_queue_full";
+        return false;
+    }
+
+    textQueue_.push_back(request);
+    textQueueBytes_ += requestBytes;
+    queuedCount_++;
+    lastError_ = "";
+    stopRequested_ = false;
+    if (!playing_ && !synthesizing_) {
+        state_ = State::Queued;
+    }
+    updatedMs_ = millis();
+    return true;
+}
+
+bool TtsController::popTextRequest(TtsRequest& request)
+{
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if (textQueue_.empty() || audioQueueCount_ >= kMaxAudioQueueItems) {
+        xSemaphoreGive(mutex_);
+        return false;
+    }
+    request = textQueue_.front();
+    textQueueBytes_ -= request.text.length();
+    textQueue_.erase(textQueue_.begin());
+    xSemaphoreGive(mutex_);
+    return true;
+}
+
+bool TtsController::pushAudioItem(uint8_t* data, size_t size, String& error)
+{
+    if (!data || size == 0) {
+        error = "no_audio";
+        return false;
+    }
+
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if (audioQueueCount_ >= kMaxAudioQueueItems) {
+        xSemaphoreGive(mutex_);
+        error = "audio_queue_full";
+        return false;
+    }
+    audioQueue_[audioQueueCount_++] = AudioQueueItem{data, size};
+    if (!playing_) {
+        state_ = State::Queued;
+    }
+    updatedMs_ = millis();
+    xSemaphoreGive(mutex_);
+    return true;
+}
+
+bool TtsController::popAudioItem(AudioQueueItem& item)
+{
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if (audioQueueCount_ == 0) {
+        xSemaphoreGive(mutex_);
+        return false;
+    }
+    item = audioQueue_[0];
+    for (size_t i = 1; i < audioQueueCount_; ++i) {
+        audioQueue_[i - 1] = audioQueue_[i];
+    }
+    audioQueueCount_--;
+    audioQueue_[audioQueueCount_] = AudioQueueItem{};
+    xSemaphoreGive(mutex_);
+    return true;
+}
+
+void TtsController::clearQueuesLocked()
+{
+    textQueue_.clear();
+    textQueueBytes_ = 0;
+    for (size_t i = 0; i < audioQueueCount_; ++i) {
+        if (audioQueue_[i].data) {
+            heap_caps_free(audioQueue_[i].data);
+        }
+        audioQueue_[i] = AudioQueueItem{};
+    }
+    audioQueueCount_ = 0;
 }
 
 bool TtsController::validateRequest(const TtsRequest& request, String& error) const
@@ -847,7 +1078,7 @@ bool TtsController::validateRequest(const TtsRequest& request, String& error) co
         error = "missing_text";
         return false;
     }
-    if (request.text.length() > kMaxTextBytes) {
+    if (request.text.length() > kMaxRequestTextBytes) {
         error = "text_too_large";
         return false;
     }
@@ -976,11 +1207,27 @@ void TtsController::setError(const String& error)
 TtsStatus TtsController::snapshotLocked() const
 {
     TtsStatus result;
-    result.state = stateName(state_);
+    if (playing_) {
+        result.state = "playing";
+    } else if (synthesizing_) {
+        result.state = "synthesizing";
+    } else if (!textQueue_.empty() || audioQueueCount_ > 0) {
+        result.state = "queued";
+    } else {
+        result.state = stateName(state_);
+    }
     result.voice = activeRequest_.voice;
     result.lastError = lastError_;
-    result.audioBytes = audioSize_;
+    result.audioBytes = audioSize_ + playingAudioBytes_;
+    for (size_t i = 0; i < audioQueueCount_; ++i) {
+        result.audioBytes += audioQueue_[i].size;
+    }
     result.updatedMs = updatedMs_;
+    result.textQueueBytes = textQueueBytes_;
+    result.textQueueSentences = textQueue_.size();
+    result.audioQueueSize = audioQueueCount_;
+    result.spokenCount = spokenCount_;
+    result.queuedCount = queuedCount_;
     return result;
 }
 
@@ -989,6 +1236,8 @@ const char* TtsController::stateName(State state)
     switch (state) {
     case State::Idle:
         return "idle";
+    case State::Queued:
+        return "queued";
     case State::Connecting:
         return "connecting";
     case State::Synthesizing:
