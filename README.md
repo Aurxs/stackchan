@@ -55,7 +55,7 @@ When `force` is `true` under `wifi` or `llm`, the firmware overwrites the saved 
 ```sh
 curl http://DEVICE_IP/api/status
 curl -H 'Content-Type: application/json' -d '{"face":"happy"}' http://DEVICE_IP/api/face
-curl -H 'Content-Type: application/json' -d '{"pan":0,"tilt":45,"speed":300}' http://DEVICE_IP/api/motor
+curl -H 'Content-Type: application/json' -d '{"pan":0,"tilt":0,"speed":300}' http://DEVICE_IP/api/motor
 curl -H 'Content-Type: application/json' -d '{"motion":"shake"}' http://DEVICE_IP/api/motion
 curl -H 'Content-Type: application/json' -d '{"text":"你好，我是 StackChan。"}' http://DEVICE_IP/api/tts
 curl http://DEVICE_IP/api/tts

@@ -126,9 +126,9 @@ bool MotionController::copyMotion(const String& motionName, String& error)
         activeSteps_[0]  = {kDefaultPanDegrees, kDefaultTiltDegrees, 250, 700};
         activeStepCount_ = 1;
     } else if (normalized == "nod") {
-        activeSteps_[0]  = {targetPanDegrees_, 62, 260, 450};
-        activeSteps_[1]  = {targetPanDegrees_, 28, 260, 450};
-        activeSteps_[2]  = {targetPanDegrees_, 58, 260, 450};
+        activeSteps_[0]  = {targetPanDegrees_, 17, 260, 450};
+        activeSteps_[1]  = {targetPanDegrees_, -17, 260, 450};
+        activeSteps_[2]  = {targetPanDegrees_, 13, 260, 450};
         activeSteps_[3]  = {kDefaultPanDegrees, kDefaultTiltDegrees, 240, 700};
         activeStepCount_ = 4;
     } else if (normalized == "shake") {

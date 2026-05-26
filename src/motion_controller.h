@@ -4,7 +4,7 @@
 
 struct MotorStatus {
     float panDegrees  = 0.0f;
-    float tiltDegrees = 45.0f;
+    float tiltDegrees = 0.0f;
     bool moving       = false;
 };
 
@@ -12,10 +12,10 @@ class MotionController {
 public:
     static constexpr int kPanMinDegrees      = -120;
     static constexpr int kPanMaxDegrees      = 120;
-    static constexpr int kTiltMinDegrees     = 5;
-    static constexpr int kTiltMaxDegrees     = 85;
+    static constexpr int kTiltMinDegrees     = -45;
+    static constexpr int kTiltMaxDegrees     = 45;
     static constexpr int kDefaultPanDegrees  = 0;
-    static constexpr int kDefaultTiltDegrees = 45;
+    static constexpr int kDefaultTiltDegrees = 0;
     static constexpr int kSpeedMin           = 50;
     static constexpr int kSpeedMax           = 600;
     static constexpr int kDefaultSpeed       = 300;
