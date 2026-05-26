@@ -5,11 +5,6 @@
 namespace {
 constexpr uint32_t kMinMoveIntervalMs = 120;
 
-int toInternalAngle(int degrees)
-{
-    return degrees * 10;
-}
-
 String normalizeMotion(const String& input)
 {
     String value = input;
@@ -22,8 +17,14 @@ String normalizeMotion(const String& input)
 void MotionController::begin()
 {
     M5StackChan.Motion.setAutoAngleSyncEnabled(true);
-    String ignored;
-    moveTo(kDefaultPanDegrees, kDefaultTiltDegrees, 200, ignored);
+
+    const auto currentAngles = M5StackChan.Motion.getCurrentAngles();
+    centerPanInternalAngle_  = currentAngles.x;
+    centerTiltInternalAngle_ = currentAngles.y;
+    targetPanDegrees_        = kDefaultPanDegrees;
+    targetTiltDegrees_       = kDefaultTiltDegrees;
+
+    Serial.printf("[motion] boot center pan=%d tilt=%d\n", centerPanInternalAngle_, centerTiltInternalAngle_);
 }
 
 void MotionController::update()
@@ -159,9 +160,19 @@ bool MotionController::applyStep(const MotionStep& step, String& error)
         return false;
     }
 
-    M5StackChan.Motion.move(toInternalAngle(step.panDegrees), toInternalAngle(step.tiltDegrees), step.speed);
+    M5StackChan.Motion.move(toInternalPanAngle(step.panDegrees), toInternalTiltAngle(step.tiltDegrees), step.speed);
     targetPanDegrees_  = step.panDegrees;
     targetTiltDegrees_ = step.tiltDegrees;
     lastMoveAtMs_      = millis();
     return true;
+}
+
+int MotionController::toInternalPanAngle(int panDegrees) const
+{
+    return centerPanInternalAngle_ + ((panDegrees - kDefaultPanDegrees) * 10);
+}
+
+int MotionController::toInternalTiltAngle(int tiltDegrees) const
+{
+    return centerTiltInternalAngle_ + ((tiltDegrees - kDefaultTiltDegrees) * 10);
 }

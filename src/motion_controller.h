@@ -48,8 +48,12 @@ private:
     uint32_t lastMoveAtMs_             = 0;
     int targetPanDegrees_              = kDefaultPanDegrees;
     int targetTiltDegrees_             = kDefaultTiltDegrees;
+    int centerPanInternalAngle_        = kDefaultPanDegrees * 10;
+    int centerTiltInternalAngle_       = kDefaultTiltDegrees * 10;
     String activeMotion_;
 
     bool copyMotion(const String& motionName, String& error);
     bool applyStep(const MotionStep& step, String& error);
+    int toInternalPanAngle(int panDegrees) const;
+    int toInternalTiltAngle(int tiltDegrees) const;
 };
