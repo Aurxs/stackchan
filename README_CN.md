@@ -10,7 +10,7 @@
 - WiFi 连接成功后在屏幕显示设备 IP，然后返回表情页面。
 - 单击 `BtnPWR` 可临时显示当前 IP 地址。
 - 访问 `http://设备IP/` 可打开局域网 Web 控制台。
-- 提供状态、表情、舵机、动作、Edge TTS 和 WiFi 配置的 HTTP JSON API。
+- 提供状态、表情、舵机、动作、StackChan 机身 RGB LED、Edge TTS 和 WiFi 配置的 HTTP JSON API。
 - 执行舵机命令前会校验角度、速度范围，并对过快请求做限流。
 - 可以通过 API 调用 Microsoft Edge TTS，并用内置扬声器播放语音。
 - 可以配置 OpenAI-compatible 云端大模型，通过流式 Chat Completions 分句生成并排队朗读。
@@ -113,6 +113,7 @@ http://DEVICE_IP/
 - 切换表情：`neutral`、`happy`、`sad`、`angry`、`sleepy`、`surprised`。
 - 控制舵机 pan / tilt 角度和速度。
 - 执行动作：`center`、`nod`、`shake`。
+- 控制 StackChan-BSP 原生 12 颗机身 RGB LED：左侧 `0..5`，右侧 `6..11`。
 - 通过 API 触发 Edge TTS 播放。
 - 保存新的 WiFi 凭据。
 - 查看原始 `/api/status` JSON。
@@ -133,6 +134,7 @@ curl http://DEVICE_IP/api/status
 - `wifi`：运行模式、连接状态、SSID、IP、RSSI、配网 AP 信息。
 - `face`：当前表情。
 - `motor`：当前 pan / tilt、是否移动、当前动作名。
+- `leds`：左右两侧 RGB LED 的 BSP 起始索引、数量、开关、颜色和亮度。
 - `tts`：当前 TTS 状态、音色、最近错误和已接收音频字节数。
 
 ### 设置表情
@@ -181,6 +183,33 @@ curl -H 'Content-Type: application/json' \
 - `center`：回到默认中位。
 - `nod`：点头。
 - `shake`：摇头。
+
+### 控制机身 RGB LED
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"strip":"left","enabled":true,"color":"#ff8800","brightness":128}' \
+  http://DEVICE_IP/api/leds
+```
+
+该接口使用 StackChan-BSP 原生 RGB LED 接口。`strip` 可选：
+
+- `left`：左侧 6 颗，BSP 索引 `0..5`。
+- `right`：右侧 6 颗，BSP 索引 `6..11`。
+- `all`：两侧共 12 颗。
+
+参数：
+
+- `enabled` 或 `on`：开关。
+- `color`：`#RRGGBB` 格式；也可以传 `r`、`g`、`b` 三个 `0..255` 整数。
+- `brightness`：`0..255`，固件按亮度缩放 RGB 通道。
+- `index`：可选，控制某一侧内部单颗 LED，范围为 `0..5`。
+
+查询 LED 状态：
+
+```sh
+curl http://DEVICE_IP/api/leds
+```
 
 ### 播放 TTS
 

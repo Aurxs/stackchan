@@ -3,6 +3,7 @@
 #include "config.h"
 #include "display_status.h"
 #include "face_renderer.h"
+#include "led_strip_controller.h"
 #include "llm_controller.h"
 #include "motion_controller.h"
 #include "tts_controller.h"
@@ -16,7 +17,7 @@ class HttpApi {
 public:
     void begin(DeviceConfig& config, StackChanWifiManager& wifiManager, MotionController& motionController,
                FaceRenderer& faceRenderer, DisplayStatus& displayStatus, TtsController& ttsController,
-               LlmController& llmController);
+               LlmController& llmController, LedStripController& ledStripController);
     void loop();
 
 private:
@@ -28,6 +29,7 @@ private:
     DisplayStatus* displayStatus_            = nullptr;
     TtsController* ttsController_             = nullptr;
     LlmController* llmController_             = nullptr;
+    LedStripController* ledStripController_   = nullptr;
 
     void registerRoutes();
     void handleStatus();
@@ -42,12 +44,16 @@ private:
     void handleChatStatus();
     void handleChat();
     void handleChatStop();
+    void handleLedStatus();
+    void handleLeds();
     void handleWifi();
     void handleRoot();
     void handleOptions();
     void handleNotFound();
 
     bool parseJsonBody(JsonDocument& doc, String& error);
+    bool parseRgbColor(JsonDocument& body, uint8_t& red, uint8_t& green, uint8_t& blue, String& error);
+    void writeLedStatus(JsonDocument& doc);
     void sendJson(JsonDocument& doc, int status = 200);
     void sendError(int status, const String& code, const String& message);
 };
