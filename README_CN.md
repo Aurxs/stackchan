@@ -40,6 +40,36 @@ pio run -t upload
 
 默认上传端口在 [platformio.ini](/Users/aurxs/Program/stackchan/platformio.ini:15) 中配置为 `/dev/cu.usbmodem21101`。如果你的设备端口不同，请按本机实际端口调整 `upload_port`，或使用 PlatformIO 的上传端口参数覆盖。
 
+## 舵机校准
+
+本固件会在启动时、调用 `M5StackChan.begin()` 之前写入实测舵机零点：
+
+```cpp
+constexpr int kCalibratedYawZeroPos = 480;
+constexpr int kCalibratedPitchZeroPos = 640;
+```
+
+基于这组值，本固件对外暴露的 `tilt` 是更容易理解的 `0..90` 度范围，其中 `45` 是中位。
+
+如果你的 StackChan 开机后左右或俯仰中位明显偏，或者 pitch 不能到达预期机械范围，请先使用独立触屏校准固件进行校准：
+
+[https://github.com/Aurxs/stackchan-servo-calibrator](https://github.com/Aurxs/stackchan-servo-calibrator)
+
+基本流程：
+
+```sh
+git clone https://github.com/Aurxs/stackchan-servo-calibrator.git
+cd stackchan-servo-calibrator
+pio run -t upload
+```
+
+在 CoreS3 屏幕上先调整 `PITCH`，按 `SAVE`；再切换到 `YAW`，调整后再次按 `SAVE`。然后把校准得到的 `zero_pos_1` 和 `zero_pos_2` 写回本固件 [src/main.cpp](/Users/aurxs/Program/stackchan/src/main.cpp) 里的校准常量，重新构建并刷回本固件：
+
+```sh
+cd /path/to/stackchan
+pio run -t upload
+```
+
 ## 串口监视
 
 ```sh

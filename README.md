@@ -26,6 +26,43 @@ pio run
 pio run -t upload
 ```
 
+## Servo Calibration
+
+This firmware writes the measured StackChan servo zero positions on boot before
+`M5StackChan.begin()`:
+
+```cpp
+constexpr int kCalibratedYawZeroPos = 480;
+constexpr int kCalibratedPitchZeroPos = 640;
+```
+
+With these values, the firmware exposes motor tilt as a friendlier `0..90`
+degree range, with `45` as the center.
+
+If your StackChan boots with a biased yaw/pitch center, or pitch cannot reach the
+expected mechanical range, calibrate it first with the standalone touch-screen
+calibrator:
+
+[https://github.com/Aurxs/stackchan-servo-calibrator](https://github.com/Aurxs/stackchan-servo-calibrator)
+
+Basic flow:
+
+```sh
+git clone https://github.com/Aurxs/stackchan-servo-calibrator.git
+cd stackchan-servo-calibrator
+pio run -t upload
+```
+
+On the CoreS3 screen, adjust `PITCH`, press `SAVE`, switch to `YAW`, adjust it,
+then press `SAVE` again. After that, copy the saved `zero_pos_1` and
+`zero_pos_2` values into this firmware's calibration constants in
+`src/main.cpp`, rebuild, and flash this firmware back:
+
+```sh
+cd /path/to/stackchan
+pio run -t upload
+```
+
 ## Development Preset
 
 Create a local `dev.json` from `dev.example.json` to inject WiFi and LLM presets during development builds.
