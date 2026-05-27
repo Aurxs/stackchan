@@ -19,12 +19,17 @@ void MotionController::begin()
     M5StackChan.Motion.setAutoAngleSyncEnabled(true);
 
     const auto currentAngles = M5StackChan.Motion.getCurrentAngles();
-    centerPanInternalAngle_  = currentAngles.x;
-    centerTiltInternalAngle_ = currentAngles.y;
+    centerPanInternalAngle_  = 0;
+    centerTiltInternalAngle_ = kTiltInternalCenter;
     targetPanDegrees_        = kDefaultPanDegrees;
     targetTiltDegrees_       = kDefaultTiltDegrees;
 
-    Serial.printf("[motion] boot center pan=%d tilt=%d\n", centerPanInternalAngle_, centerTiltInternalAngle_);
+    M5StackChan.Motion.setTorqueEnabled(true);
+    M5StackChan.Motion.move(toInternalPanAngle(kDefaultPanDegrees), toInternalTiltAngle(kDefaultTiltDegrees),
+                            kDefaultSpeed);
+
+    Serial.printf("[motion] boot current pan=%d tilt=%d logical center pan=%d tilt=%d\n", currentAngles.x,
+                  currentAngles.y, centerPanInternalAngle_, centerTiltInternalAngle_);
 }
 
 void MotionController::update()
@@ -126,9 +131,9 @@ bool MotionController::copyMotion(const String& motionName, String& error)
         activeSteps_[0]  = {kDefaultPanDegrees, kDefaultTiltDegrees, 250, 700};
         activeStepCount_ = 1;
     } else if (normalized == "nod") {
-        activeSteps_[0]  = {targetPanDegrees_, 17, 260, 450};
-        activeSteps_[1]  = {targetPanDegrees_, -17, 260, 450};
-        activeSteps_[2]  = {targetPanDegrees_, 13, 260, 450};
+        activeSteps_[0]  = {targetPanDegrees_, 62, 260, 450};
+        activeSteps_[1]  = {targetPanDegrees_, 28, 260, 450};
+        activeSteps_[2]  = {targetPanDegrees_, 58, 260, 450};
         activeSteps_[3]  = {kDefaultPanDegrees, kDefaultTiltDegrees, 240, 700};
         activeStepCount_ = 4;
     } else if (normalized == "shake") {
@@ -160,6 +165,7 @@ bool MotionController::applyStep(const MotionStep& step, String& error)
         return false;
     }
 
+    M5StackChan.Motion.setTorqueEnabled(true);
     M5StackChan.Motion.move(toInternalPanAngle(step.panDegrees), toInternalTiltAngle(step.tiltDegrees), step.speed);
     targetPanDegrees_  = step.panDegrees;
     targetTiltDegrees_ = step.tiltDegrees;

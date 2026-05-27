@@ -55,13 +55,15 @@ When `force` is `true` under `wifi` or `llm`, the firmware overwrites the saved 
 ```sh
 curl http://DEVICE_IP/api/status
 curl -H 'Content-Type: application/json' -d '{"face":"happy"}' http://DEVICE_IP/api/face
-curl -H 'Content-Type: application/json' -d '{"pan":0,"tilt":0,"speed":300}' http://DEVICE_IP/api/motor
+curl -H 'Content-Type: application/json' -d '{"pan":0,"tilt":45,"speed":300}' http://DEVICE_IP/api/motor
 curl -H 'Content-Type: application/json' -d '{"motion":"shake"}' http://DEVICE_IP/api/motion
 curl -H 'Content-Type: application/json' -d '{"text":"你好，我是 StackChan。"}' http://DEVICE_IP/api/tts
 curl http://DEVICE_IP/api/tts
 curl -H 'Content-Type: application/json' -d '{}' http://DEVICE_IP/api/tts/stop
 curl -H 'Content-Type: application/json' -d '{"ssid":"YOUR_2G_WIFI","password":"YOUR_PASSWORD"}' http://DEVICE_IP/api/wifi
 ```
+
+Motor `pan` accepts `-120..120` degrees. Motor `tilt` accepts `0..90` degrees, with `45` as the center.
 
 `/api/tts` accepts optional `voice`, `rate`, `volume`, `pitch`, and `interrupt` fields. Defaults are `zh-CN-XiaoxiaoNeural`, `+0%`, `+0%`, `+0Hz`, and `false`.
 

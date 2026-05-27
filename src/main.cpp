@@ -9,6 +9,7 @@
 
 #include <Arduino.h>
 #include <M5StackChan.h>
+#include <Preferences.h>
 
 DeviceConfig deviceConfig;
 StackChanWifiManager wifiManager;
@@ -22,6 +23,22 @@ HttpApi httpApi;
 namespace {
 WifiRunMode lastWifiMode = WifiRunMode::Idle;
 bool ipShownAfterConnect = false;
+constexpr int kCalibratedYawZeroPos   = 480;
+constexpr int kCalibratedPitchZeroPos = 640;
+
+void applyServoCalibration()
+{
+    Preferences preferences;
+    if (!preferences.begin("servo", false)) {
+        Serial.println("[motion] servo preferences init failed");
+        return;
+    }
+
+    preferences.putInt("zero_pos_1", kCalibratedYawZeroPos);
+    preferences.putInt("zero_pos_2", kCalibratedPitchZeroPos);
+    Serial.printf("[motion] servo calibration yaw=%d pitch=%d\n", kCalibratedYawZeroPos, kCalibratedPitchZeroPos);
+    preferences.end();
+}
 
 void updateNetworkScreen()
 {
@@ -49,6 +66,7 @@ void setup()
     delay(300);
     Serial.printf("\n[%s] firmware %s booting\n", kFirmwareName, kFirmwareVersion);
 
+    applyServoCalibration();
     M5StackChan.begin();
     displayStatus.begin(faceRenderer, wifiManager);
     displayStatus.showBoot();

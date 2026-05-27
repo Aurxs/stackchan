@@ -12,10 +12,11 @@ class MotionController {
 public:
     static constexpr int kPanMinDegrees      = -120;
     static constexpr int kPanMaxDegrees      = 120;
-    static constexpr int kTiltMinDegrees     = -45;
-    static constexpr int kTiltMaxDegrees     = 45;
+    static constexpr int kTiltMinDegrees     = 0;
+    static constexpr int kTiltMaxDegrees     = 90;
     static constexpr int kDefaultPanDegrees  = 0;
-    static constexpr int kDefaultTiltDegrees = 0;
+    static constexpr int kDefaultTiltDegrees = 45;
+    static constexpr int kTiltInternalCenter = 450;
     static constexpr int kSpeedMin           = 50;
     static constexpr int kSpeedMax           = 600;
     static constexpr int kDefaultSpeed       = 300;
@@ -48,8 +49,8 @@ private:
     uint32_t lastMoveAtMs_             = 0;
     int targetPanDegrees_              = kDefaultPanDegrees;
     int targetTiltDegrees_             = kDefaultTiltDegrees;
-    int centerPanInternalAngle_        = kDefaultPanDegrees * 10;
-    int centerTiltInternalAngle_       = kDefaultTiltDegrees * 10;
+    int centerPanInternalAngle_        = 0;
+    int centerTiltInternalAngle_       = kTiltInternalCenter;
     String activeMotion_;
 
     bool copyMotion(const String& motionName, String& error);
