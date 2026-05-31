@@ -206,7 +206,7 @@ const $=id=>document.getElementById(id);
 const nav=[...document.querySelectorAll(".nav button")];
 const endpoint=$("endpoint");
 const logEl=$("log");
-const state={base:"",timer:null,chatTimer:null,motor:{pan:0,tilt:45,step:1}};
+const state={base:"",timer:null,chatTimer:null,motor:{pan:0,tilt:45,step:1,busy:false,lastSentAt:0}};
 function defaultBase(){return location.protocol.startsWith("http")?location.origin:"";}
 endpoint.value=defaultBase();
 function log(msg,data){const time=new Date().toLocaleTimeString();let line="["+time+"] "+msg;if(data)line+=" "+JSON.stringify(data);logEl.textContent=line+"\n"+logEl.textContent;}
@@ -239,17 +239,20 @@ async function refresh(){try{const d=await api("/api/status");renderStatus(d);lo
 function startPolling(){clearInterval(state.timer);state.timer=setInterval(()=>refresh().catch(()=>{}),5000);}
 function clamp(value,min,max){return Math.max(min,Math.min(max,value));}
 function syncMotorControls(){text("panOut",state.motor.pan+" deg");text("tiltOut",state.motor.tilt+" deg");}
-async function sendMotor(pan,tilt){const body={pan:clamp(Math.round(pan),-120,120),tilt:clamp(Math.round(tilt),0,90),speed:clamp(+$("speed").value||300,50,600)};const d=await api("/api/motor",{method:"POST",body:JSON.stringify(body)});state.motor.pan=body.pan;state.motor.tilt=body.tilt;syncMotorControls();return d;}
+function setMotorBusy(busy){state.motor.busy=busy;document.querySelectorAll("[data-motor-dx],#centerBtn").forEach(btn=>btn.disabled=busy);}
+function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
+async function waitMotorSlot(){const wait=Math.max(0,140-(Date.now()-state.motor.lastSentAt));if(wait>0)await sleep(wait);state.motor.lastSentAt=Date.now();}
+async function sendMotor(pan,tilt){if(state.motor.busy)return null;setMotorBusy(true);try{await waitMotorSlot();const body={pan:clamp(Math.round(pan),-120,120),tilt:clamp(Math.round(tilt),0,90),speed:clamp(+$("speed").value||300,50,600)};const d=await api("/api/motor",{method:"POST",body:JSON.stringify(body)});state.motor.pan=body.pan;state.motor.tilt=body.tilt;syncMotorControls();return d;}finally{setMotorBusy(false);}}
 nav.forEach(btn=>btn.addEventListener("click",()=>{nav.forEach(b=>b.classList.remove("active"));btn.classList.add("active");document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));$(btn.dataset.panel).classList.add("active");$("pageTitle").textContent=btn.textContent;}));
 document.querySelectorAll("[data-step]").forEach(btn=>btn.addEventListener("click",()=>{state.motor.step=+btn.dataset.step;document.querySelectorAll("[data-step]").forEach(b=>b.classList.toggle("active",b===btn));}));
-document.querySelectorAll("[data-motor-dx]").forEach(btn=>btn.addEventListener("click",async()=>{const dx=+btn.dataset.motorDx*state.motor.step;const dy=+btn.dataset.motorDy*state.motor.step;try{const d=await sendMotor(state.motor.pan+dx,state.motor.tilt+dy);log("motor moved",d);refresh().catch(()=>{});}catch(e){log("motor failed",e);}}));
+document.querySelectorAll("[data-motor-dx]").forEach(btn=>btn.addEventListener("click",async()=>{const dx=+btn.dataset.motorDx*state.motor.step;const dy=+btn.dataset.motorDy*state.motor.step;try{const d=await sendMotor(state.motor.pan+dx,state.motor.tilt+dy);if(d){log("motor moved",d);refresh().catch(()=>{});}}catch(e){log("motor failed",e);}}));
 document.querySelectorAll("[data-face]").forEach(btn=>btn.addEventListener("click",async()=>{try{const d=await api("/api/face",{method:"POST",body:JSON.stringify({face:btn.dataset.face})});log("face set",d);refresh().catch(()=>{});}catch(e){log("face failed",e);}}));
 document.querySelectorAll("[data-motion]").forEach(btn=>btn.addEventListener("click",async()=>{try{const d=await api("/api/motion",{method:"POST",body:JSON.stringify({motion:btn.dataset.motion})});log("motion started",d);setTimeout(()=>refresh().catch(()=>{}),250);}catch(e){log("motion failed",e);}}));
 ["left","right"].forEach(name=>{$(name+"LedBrightness").addEventListener("input",()=>text(name+"LedBrightnessOut",$(name+"LedBrightness").value));$(name+"LedColor").addEventListener("input",()=>{$(name+"LedPreview").style.background=$(name+"LedEnabled").checked?$(name+"LedColor").value:"#000";});$(name+"LedEnabled").addEventListener("change",()=>{$(name+"LedPreview").style.background=$(name+"LedEnabled").checked?$(name+"LedColor").value:"#000";});});
 document.querySelectorAll("[data-led-apply]").forEach(btn=>btn.addEventListener("click",async()=>{const name=btn.dataset.ledApply;const body={strip:name,enabled:$(name+"LedEnabled").checked,color:$(name+"LedColor").value,brightness:+$(name+"LedBrightness").value};try{const d=await api("/api/leds",{method:"POST",body:JSON.stringify(body)});log("led set",d);if(d.leds)renderLedStatus(d.leds);refresh().catch(()=>{});}catch(e){log("led failed",e);}}));
 endpoint.addEventListener("keydown",e=>{if(e.key==="Enter")refresh().then(startPolling).catch(()=>{});});
 endpoint.addEventListener("blur",()=>refresh().then(startPolling).catch(()=>{}));
-$("centerBtn").addEventListener("click",async()=>{try{const d=await sendMotor(0,45);log("motor centered",d);refresh().catch(()=>{});}catch(e){log("center failed",e);}});
+$("centerBtn").addEventListener("click",async()=>{try{const d=await sendMotor(0,45);if(d){log("motor centered",d);refresh().catch(()=>{});}}catch(e){log("center failed",e);}});
 $("ledAllOnBtn").addEventListener("click",async()=>{try{const d=await api("/api/leds",{method:"POST",body:JSON.stringify({strip:"all",enabled:true})});log("leds on",d);if(d.leds)renderLedStatus(d.leds);refresh().catch(()=>{});}catch(e){log("leds on failed",e);}});
 $("ledAllOffBtn").addEventListener("click",async()=>{try{const d=await api("/api/leds",{method:"POST",body:JSON.stringify({strip:"all",enabled:false})});log("leds off",d);if(d.leds)renderLedStatus(d.leds);refresh().catch(()=>{});}catch(e){log("leds off failed",e);}});
 $("ledStatusBtn").addEventListener("click",async()=>{try{const d=await api("/api/leds");log("led status",d);if(d.leds)renderLedStatus(d.leds);}catch(e){log("led status failed",e);}});
