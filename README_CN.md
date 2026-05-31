@@ -164,7 +164,7 @@ curl http://DEVICE_IP/api/status
 - `wifi`：运行模式、连接状态、SSID、IP、RSSI、配网 AP 信息。
 - `face`：当前表情。
 - `motor`：当前 pan / tilt、是否移动、当前动作名。
-- `leds`：左右两侧 RGB LED 的 BSP 起始索引、数量、开关、颜色和亮度。
+- `leds`：左右两侧 RGB LED 的 BSP 起始索引、数量、开关、颜色、亮度和动画预设状态。
 - `tts`：当前 TTS 状态、音色、最近错误和已接收音频字节数。
 
 ### 设置表情
@@ -218,22 +218,36 @@ curl -H 'Content-Type: application/json' \
 
 ```sh
 curl -H 'Content-Type: application/json' \
-  -d '{"strip":"left","enabled":true,"color":"#ff8800","brightness":128}' \
+  -d '{"strip":"left","enabled":true,"color":"red","brightness":96}' \
   http://DEVICE_IP/api/leds
 ```
 
-该接口使用 StackChan-BSP 原生 RGB LED 接口。`strip` 可选：
+该接口使用 StackChan-BSP 原生 RGB LED 接口。静态颜色使用 `/api/leds`；动画预设建议使用 `/api/leds/preset`，也兼容在 `/api/leds` 请求体里传 `preset`。`strip` 可选：
 
 - `left`：左侧 6 颗，BSP 索引 `0..5`。
 - `right`：右侧 6 颗，BSP 索引 `6..11`。
 - `all`：两侧共 12 颗。
 
-参数：
+参数分组：
 
-- `enabled` 或 `on`：开关。
-- `color`：`#RRGGBB` 格式；也可以传 `r`、`g`、`b` 三个 `0..255` 整数。
-- `brightness`：`0..255`，固件按亮度缩放 RGB 通道。
-- `index`：可选，控制某一侧内部单颗 LED，范围为 `0..5`。
+| 分组 | 字段 |
+| --- | --- |
+| 通用参数 | `strip`：`left`、`right`、`all`；`enabled`/`on`：开关；`brightness`：`0..255`，默认 `96` |
+| 静态颜色参数 | `color`：命名颜色、`#RRGGBB`，或 `r/g/b`、`red/green/blue`；`index`：可选，控制单侧内部 `0..5` 单颗 LED |
+| 命名颜色 | `red`、`pink`、`orange`、`yellow`、`green`、`cyan`、`blue`、`purple`、`white`、`warm_white` |
+| 动画参数 | `preset`：`rainbow`、`sparkle`、`breath`；`speed`：可选 int，单位为每分钟循环次数，范围 `1..600` |
+| 动画颜色 | `rainbow` 预设不传 `color`；`sparkle` 和 `breath` 可传普通颜色或 `color:"rainbow"` 循环颜色 |
+| 状态返回 | 新增 `preset`、`speed`、`color_name`、`color_mode`，并保留 `enabled`、`brightness`、`color.r/g/b` |
+
+常用示例：
+
+```sh
+curl -H 'Content-Type: application/json' -d '{"strip":"left","color":"red","brightness":96}' http://DEVICE_IP/api/leds
+curl -H 'Content-Type: application/json' -d '{"strip":"right","color":"#ff8800","brightness":128}' http://DEVICE_IP/api/leds
+curl -H 'Content-Type: application/json' -d '{"strip":"all","preset":"rainbow"}' http://DEVICE_IP/api/leds/preset
+curl -H 'Content-Type: application/json' -d '{"strip":"left","preset":"sparkle","color":"rainbow"}' http://DEVICE_IP/api/leds/preset
+curl -H 'Content-Type: application/json' -d '{"strip":"right","preset":"breath","color":"pink","brightness":160}' http://DEVICE_IP/api/leds/preset
+```
 
 查询 LED 状态：
 

@@ -5,6 +5,26 @@
 namespace {
 constexpr size_t kMaxJsonBodyBytes = 4096;
 
+struct NamedLedColor {
+    const char* name;
+    uint8_t red;
+    uint8_t green;
+    uint8_t blue;
+};
+
+constexpr NamedLedColor kNamedLedColors[] = {
+    {"red", 0xff, 0x00, 0x00},
+    {"pink", 0xff, 0x4f, 0xa3},
+    {"orange", 0xff, 0x88, 0x00},
+    {"yellow", 0xff, 0xd4, 0x00},
+    {"green", 0x00, 0xcc, 0x66},
+    {"cyan", 0x00, 0xd5, 0xff},
+    {"blue", 0x00, 0x66, 0xff},
+    {"purple", 0x8a, 0x2b, 0xe2},
+    {"white", 0xff, 0xff, 0xff},
+    {"warm_white", 0xff, 0xd8, 0xa8},
+};
+
 const char kRootPage[] PROGMEM = R"STACKCHAN_HTML(<!doctype html>
 <html lang="en">
 <head>
@@ -108,8 +128,21 @@ input[type=range]{padding:0;border:0;box-shadow:none;accent-color:var(--brand)}
 .motorNote{margin:0}
 .check{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px}
 .check input{width:auto;min-width:0;accent-color:var(--brand);box-shadow:none}
+.switch{display:flex;align-items:center;gap:10px;align-self:end;padding-bottom:8px;color:#142233;font-weight:750;cursor:pointer}
+.switch input{position:absolute;opacity:0;pointer-events:none}
+.switch span{width:50px;height:28px;border-radius:999px;background:#d8e2ed;border:1px solid #c7d4e2;position:relative;transition:.18s ease}
+.switch span:before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(20,35,55,.22);transition:.18s ease}
+.switch input:checked+span{background:var(--brand);border-color:var(--brand)}
+.switch input:checked+span:before{transform:translateX(22px)}
+.switch input:focus-visible+span{box-shadow:0 0 0 3px rgba(11,116,222,.18)}
 .miniGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.ledGrid{display:grid;grid-template-columns:repeat(2,minmax(240px,1fr));gap:14px}
+.ledPanel{display:grid;grid-template-columns:minmax(280px,420px) minmax(300px,1fr);gap:28px;align-items:start}
+.ledControls{display:grid;gap:14px}
+.ledPreviewPanel{display:grid;gap:18px;border:1px solid var(--line);border-radius:8px;padding:16px;background:#fff}
+.ledStripRow{display:grid;gap:9px}
+.ledStripMeta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#6c7887;font-size:13px;font-weight:650}
+.ledStripBar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.ledDot{height:36px;border:1px solid #ccd8e5;border-radius:7px;background:#000;box-shadow:inset 0 0 0 3px rgba(255,255,255,.45)}
 .ledBox{display:grid;gap:12px;border:1px solid var(--line);border-radius:8px;padding:13px;background:#fff}
 .ledHead{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .ledHead h4{margin:0;font-size:14px}
@@ -125,7 +158,7 @@ input[type=color]{height:42px;padding:3px;cursor:pointer}
 .chatTranscript:empty:before{content:"No chat output yet.";color:var(--muted)}
 @media (max-width:1100px){.card.wide{grid-column:1/-1}.row{grid-template-columns:1fr}.row .btn{width:100%}}
 @media (max-width:900px){.app{grid-template-columns:1fr}.side{position:static}.main{padding:20px}.top{display:block}.statusPill{margin-top:14px}.card,.card.wide{grid-column:1/-1}.nav{grid-template-columns:repeat(2,1fr)}.motorPanel{grid-template-columns:1fr}}
-@media (max-width:640px){.ledGrid{grid-template-columns:1fr}}
+@media (max-width:640px){.ledPanel{grid-template-columns:1fr}.ledStripBar{gap:4px}.ledDot{height:30px}}
 </style>
 </head>
 <body>
@@ -144,7 +177,7 @@ input[type=color]{height:42px;padding:3px;cursor:pointer}
 <button data-panel="config">Configuration</button>
 <button data-panel="raw">Raw status</button>
 </nav>
-<div class="sideFoot">API routes: /api/status, /api/chat, /api/llm, /api/face, /api/motor, /api/motion, /api/leds, /api/tts, /api/wifi</div>
+<div class="sideFoot">API routes: /api/status, /api/chat, /api/llm, /api/face, /api/motor, /api/motion, /api/leds, /api/leds/preset, /api/tts, /api/wifi</div>
 </aside>
 <main class="main">
 <div class="top">
@@ -164,7 +197,7 @@ input[type=color]{height:42px;padding:3px;cursor:pointer}
 <details class="apiItem"><summary><span>Face</span><b>POST /api/face</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"face":"happy"}</code></b></div><div class="metric"><span>face</span><b>neutral, happy, sad, angry, sleepy, surprised</b></div></div></details>
 <details class="apiItem"><summary><span>Motor</span><b>POST /api/motor</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"pan":0,"tilt":45,"speed":300}</code></b></div><div class="metric"><span>pan</span><b>Required integer degrees</b></div><div class="metric"><span>tilt</span><b>Required integer degrees, 0-90</b></div><div class="metric"><span>speed</span><b>Optional integer, default motion speed</b></div></div></details>
 <details class="apiItem"><summary><span>Motion</span><b>POST /api/motion</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"motion":"nod"}</code></b></div><div class="metric"><span>motion</span><b>nod, shake, center</b></div></div></details>
-<details class="apiItem"><summary><span>LED Strips</span><b>GET/POST /api/leds</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"strip":"left","enabled":true,"color":"#ff8800","brightness":128}</code></b></div><div class="metric"><span>strip</span><b>left, right, all</b></div><div class="metric"><span>color</span><b>#RRGGBB or r/g/b integers</b></div><div class="metric"><span>pixel</span><b>Optional index for a single LED</b></div></div></details>
+<details class="apiItem"><summary><span>LED Strips</span><b>GET/POST /api/leds</b></summary><div class="apiParams"><div class="metric"><span>Static</span><b><code>{"strip":"left","color":"red","brightness":96}</code></b></div><div class="metric"><span>Preset</span><b><code>POST /api/leds/preset {"preset":"breath","color":"pink"}</code></b></div><div class="metric"><span>strip</span><b>left, right, all</b></div><div class="metric"><span>color</span><b>named, #RRGGBB, RGB fields; rainbow for sparkle/breath</b></div><div class="metric"><span>speed</span><b>Preset only, cycles per minute</b></div></div></details>
 <details class="apiItem"><summary><span>TTS</span><b>POST /api/tts</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"text":"hello","interrupt":true}</code></b></div><div class="metric"><span>Options</span><b>voice, rate, volume, pitch, interrupt</b></div><div class="metric"><span>Status</span><b>GET /api/tts</b></div><div class="metric"><span>Stop</span><b>POST /api/tts/stop</b></div></div></details>
 <details class="apiItem"><summary><span>LLM Config</span><b>GET/POST /api/llm</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"base_url":"https://api.deepseek.com","chat_path":"/chat/completions","model":"deepseek-v4-flash"}</code></b></div><div class="metric"><span>Options</span><b>api_key, system_prompt, thinking, temperature, max_tokens, tls_verify</b></div></div></details>
 <details class="apiItem"><summary><span>Chat</span><b>POST /api/chat</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"message":"hello","speak":true,"interrupt_tts":true}</code></b></div><div class="metric"><span>Status</span><b>GET /api/chat</b></div><div class="metric"><span>Stop</span><b>POST /api/chat/stop</b></div><div class="metric"><span>Returns</span><b>partial_text, text_queue_bytes, audio_queue_size, spoken_count</b></div></div></details>
@@ -183,7 +216,7 @@ input[type=color]{height:42px;padding:3px;cursor:pointer}
 <section class="panel" id="test">
 <div class="grid">
 <div class="card wide"><h3>Motor</h3><div class="motorPanel"><div class="motorPad" aria-label="Motor direction pad"><button class="padBtn up" data-motor-dx="0" data-motor-dy="1" title="Y">Y</button><button class="padBtn right" data-motor-dx="-1" data-motor-dy="0" title="X">X</button><button class="padBtn down" data-motor-dx="0" data-motor-dy="-1" title="-Y">-Y</button><button class="padBtn left" data-motor-dx="1" data-motor-dy="0" title="-X">-X</button><button class="padHome" id="centerBtn" title="Center"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 15.5 16 6l11 9.5"/><path d="M8.5 14.5V26h6v-7h3v7h6V14.5"/></svg></button></div><div class="stack"><div class="motorReadout"><div class="metric"><span>Pan</span><b id="panOut">0 deg</b></div><div class="metric"><span>Tilt</span><b id="tiltOut">0 deg</b></div></div><div class="field"><label>Step</label><div class="segmented"><button class="action active" data-step="1">1 deg</button><button class="action" data-step="10">10 deg</button></div></div><div class="field"><label for="speed">Speed</label><input id="speed" type="number" min="50" max="600" step="10" value="300"></div><p class="muted motorNote">Tap an axis to move StackChan by the selected step. The home button returns to center.</p></div></div></div>
-<div class="card wide"><h3>LED Strips</h3><div class="ledGrid"><div class="ledBox"><div class="ledHead"><h4>Left</h4><span class="ledPreview" id="leftLedPreview"></span></div><label class="check"><input id="leftLedEnabled" type="checkbox">On</label><div class="field"><label for="leftLedColor">Color</label><input id="leftLedColor" type="color" value="#ff8800"></div><div class="range"><label for="leftLedBrightness">Bright</label><input id="leftLedBrightness" type="range" min="0" max="255" step="1" value="96"><output id="leftLedBrightnessOut">96</output></div><button class="btn" data-led-apply="left">Apply</button></div><div class="ledBox"><div class="ledHead"><h4>Right</h4><span class="ledPreview" id="rightLedPreview"></span></div><label class="check"><input id="rightLedEnabled" type="checkbox">On</label><div class="field"><label for="rightLedColor">Color</label><input id="rightLedColor" type="color" value="#20c997"></div><div class="range"><label for="rightLedBrightness">Bright</label><input id="rightLedBrightness" type="range" min="0" max="255" step="1" value="96"><output id="rightLedBrightnessOut">96</output></div><button class="btn" data-led-apply="right">Apply</button></div></div><div class="actions" style="margin-top:12px"><button class="btn secondary" id="ledAllOnBtn">All on</button><button class="btn secondary" id="ledAllOffBtn">All off</button><button class="action" id="ledStatusBtn">LED status</button></div></div>
+<div class="card wide"><h3>LED Strips</h3><div class="ledPanel"><div class="ledControls"><div class="miniGrid"><div class="field"><label for="ledTarget">Target</label><select id="ledTarget"><option value="all" selected>all</option><option value="left">left</option><option value="right">right</option></select></div><label class="switch"><input id="ledEnabled" type="checkbox"><span></span><b id="ledPowerText">Off</b></label></div><div class="range"><label for="ledBrightness">Bright</label><input id="ledBrightness" type="range" min="0" max="255" step="1" value="96"><output id="ledBrightnessOut">96</output></div><div class="miniGrid" id="ledColorWrap"><div class="field"><label for="ledColorName">Color</label><select id="ledColorName"><option value="red">red</option><option value="pink">pink</option><option value="orange" selected>orange</option><option value="yellow">yellow</option><option value="green">green</option><option value="cyan">cyan</option><option value="blue">blue</option><option value="purple">purple</option><option value="white">white</option><option value="warm_white">warm_white</option><option value="custom">custom hex</option><option value="rainbow" hidden>rainbow</option></select></div><div class="field"><label for="ledColor">Hex</label><input id="ledColor" type="color" value="#ff8800"></div></div><div class="miniGrid"><div class="field"><label for="ledPreset">Preset</label><select id="ledPreset"><option value="none">none</option><option value="rainbow">rainbow</option><option value="sparkle">sparkle</option><option value="breath">breath</option></select></div><div class="field" id="ledSpeedField" hidden><label for="ledSpeed">Speed</label><input id="ledSpeed" type="number" min="1" max="600" step="1"></div></div><button class="btn" id="ledApplyBtn">Apply</button></div><div class="ledPreviewPanel"><div class="ledStripRow"><div class="ledStripMeta"><span>Left</span><b id="leftLedPreviewText">off</b></div><div class="ledStripBar" id="leftLedBar"><span class="ledDot"></span><span class="ledDot"></span><span class="ledDot"></span><span class="ledDot"></span><span class="ledDot"></span><span class="ledDot"></span></div></div><div class="ledStripRow"><div class="ledStripMeta"><span>Right</span><b id="rightLedPreviewText">off</b></div><div class="ledStripBar" id="rightLedBar"><span class="ledDot"></span><span class="ledDot"></span><span class="ledDot"></span><span class="ledDot"></span><span class="ledDot"></span><span class="ledDot"></span></div></div></div></div></div>
 <div class="card wide"><h3>Text to Speech</h3><div class="stack"><div class="field"><label for="ttsText">Text</label><textarea id="ttsText" maxlength="2048">你好，我是 StackChan。</textarea></div><div class="field"><label for="ttsVoiceInput">Voice</label><input id="ttsVoiceInput" value="zh-CN-XiaoxiaoNeural" maxlength="120"></div><div class="miniGrid"><div class="field"><label for="ttsRate">Rate</label><input id="ttsRate" value="+0%" maxlength="8"></div><div class="field"><label for="ttsVolume">Prosody volume</label><input id="ttsVolume" value="+0%" maxlength="8"></div><div class="field"><label for="ttsPitch">Pitch</label><input id="ttsPitch" value="+0Hz" maxlength="8"></div><label class="check"><input id="ttsInterrupt" type="checkbox" checked>Interrupt current speech</label></div><div class="actions"><button class="btn" id="ttsSpeakBtn">Speak</button><button class="btn secondary" id="ttsStopBtn">Stop</button><button class="action" id="ttsStatusBtn">TTS status</button></div></div></div>
 <div class="card"><h3>Motions</h3><div class="actions"><button class="action" data-motion="nod">Nod</button><button class="action" data-motion="shake">Shake</button><button class="action" data-motion="center">Center</button></div><p class="muted">Motion commands are rejected while a sequence is already running.</p></div>
 <div class="card"><h3>Faces</h3><div class="actions"><button class="action" data-face="neutral">Neutral</button><button class="action" data-face="happy">Happy</button><button class="action" data-face="sad">Sad</button><button class="action" data-face="angry">Angry</button><button class="action" data-face="sleepy">Sleepy</button><button class="action" data-face="surprised">Surprised</button></div><p class="muted">Face commands update the expression shown on the display.</p></div>
@@ -216,6 +249,9 @@ function fmtMs(ms){if(!ms&&ms!==0)return "-";const s=Math.floor(ms/1000);const h
 function text(id,value){$(id).textContent=(value===undefined||value===null||value==="")?"-":value;}
 function hex(n){return Math.max(0,Math.min(255,n|0)).toString(16).padStart(2,"0");}
 function colorHex(c){return "#"+hex(c&&c.r)+hex(c&&c.g)+hex(c&&c.b);}
+const ledColors={red:"#ff0000",pink:"#ff4fa3",orange:"#ff8800",yellow:"#ffd400",green:"#00cc66",cyan:"#00d5ff",blue:"#0066ff",purple:"#8a2be2",white:"#ffffff",warm_white:"#ffd8a8"};
+const ledPresetDefaults={rainbow:20,sparkle:120,breath:12};
+const rainbowBg="linear-gradient(90deg,#ff0040,#ffd400,#00cc66,#00d5ff,#0066ff,#8a2be2)";
 function setConnected(ok,msg){$("connDot").className="dot "+(ok?"ok":"warn");$("connText").textContent=msg;}
 function renderStatus(d){
 text("fwName",d.firmware&&d.firmware.name);text("fwVersion",d.firmware&&d.firmware.version);text("uptime",fmtMs(d.firmware&&d.firmware.uptime_ms));
@@ -232,7 +268,12 @@ if(d.tts&&d.tts.voice&&(!$("chatVoice").value||$("chatVoice").value==="zh-CN-Xia
 setConnected(true,d.wifi&&d.wifi.connected?"LAN connected to "+(d.wifi.ip||baseUrl()):"API reachable in "+((d.wifi&&d.wifi.mode)||"device")+" mode");
 }
 function renderTtsStatus(tts){text("ttsState",tts.state);text("ttsVoice",tts.voice);text("ttsError",tts.last_error);text("ttsTextBytes",tts.text_queue_bytes);text("ttsTextSentences",tts.text_queue_sentences);text("ttsAudioQueue",tts.audio_queue_size);text("ttsAudioBytes",tts.audio_bytes);text("ttsSpoken",tts.spoken_count);}
-function renderLedStatus(leds){["left","right"].forEach(name=>{const led=leds[name];if(!led)return;const label=name[0].toUpperCase()+name.slice(1);text("led"+label+"State",led.configured?(led.enabled?"on":"off"):"not set");const color=colorHex(led.color||{});const colorInput=$(name+"LedColor");const brightInput=$(name+"LedBrightness");const enabledInput=$(name+"LedEnabled");const preview=$(name+"LedPreview");if(colorInput)colorInput.value=color;if(brightInput){brightInput.value=led.brightness??96;text(name+"LedBrightnessOut",brightInput.value);}if(enabledInput)enabledInput.checked=!!led.enabled;if(preview)preview.style.background=led.enabled?color:"#000";});}
+function syncLedControls(){const preset=$("ledPreset").value;const colorWrap=$("ledColorWrap");const speedField=$("ledSpeedField");const colorSelect=$("ledColorName");const rainbowOption=colorSelect.querySelector("option[value=rainbow]");const allowsRainbowColor=preset==="sparkle"||preset==="breath";if(speedField)speedField.hidden=preset==="none";if(colorWrap)colorWrap.hidden=preset==="rainbow";if(rainbowOption)rainbowOption.hidden=!allowsRainbowColor;if(!allowsRainbowColor&&colorSelect.value==="rainbow")colorSelect.value="red";if(preset!=="none"&&!$("ledSpeed").value)$("ledSpeed").value=ledPresetDefaults[preset]||20;if(ledColors[colorSelect.value])$("ledColor").value=ledColors[colorSelect.value];}
+function selectedLedColor(){const value=$("ledColorName").value;return value==="custom"?$("ledColor").value:value;}
+function previewHue(h,b){return "hsl("+Math.round(h%360)+" 100% "+Math.round(18+b*42)+"%)";}
+function previewSpark(cycle,side,pixel){const x=Math.sin((cycle+1)*(pixel+3)*(side==="left"?13:17))*10000;return x-Math.floor(x);}
+function renderLedPreview(){const target=$("ledTarget").value;const enabled=$("ledEnabled").checked;text("ledPowerText",enabled?"On":"Off");const preset=$("ledPreset").value;const color=selectedLedColor();const speed=+$("ledSpeed").value||ledPresetDefaults[preset]||20;const bright=(+$("ledBrightness").value||0)/255;const t=Date.now();["left","right"].forEach(name=>{const active=target==="all"||target===name;const dots=[...$(name+"LedBar").querySelectorAll(".ledDot")];const phase=((t%(60000/speed))/(60000/speed));const smooth=.5-(.5*Math.cos(phase*6.28318530718));dots.forEach((dot,i)=>{let bg="#000";let opacity=1;if(active&&enabled){if(preset==="rainbow"){bg=previewHue(phase*360+i*60,bright);opacity=1;}else if(preset==="sparkle"){const on=previewSpark(Math.floor(t/(60000/speed)),name,i)>.55;const pulse=phase<.5?phase*2:(1-phase)*2;if(on){bg=color==="rainbow"?previewHue(phase*360+i*45,bright):color;opacity=Math.max(.08,bright*pulse);}else{bg="#000";opacity=1;}}else if(preset==="breath"){bg=color==="rainbow"?previewHue(phase*360,bright):color;opacity=Math.max(.08,bright*smooth);}else{bg=color==="rainbow"?previewHue(i*60,bright):color;opacity=Math.max(.08,bright);}}dot.style.background=bg;dot.style.opacity=opacity;});$(name+"LedPreviewText").textContent=active?(enabled?(preset==="none"?"static":preset):"off"):"";});requestAnimationFrame(renderLedPreview);}
+function renderLedStatus(leds){["left","right"].forEach(name=>{const led=leds[name];if(!led)return;const label=name[0].toUpperCase()+name.slice(1);const preset=led.preset||"none";text("led"+label+"State",led.configured?(led.enabled?(preset==="none"?"on":preset):"off"):"not set");});}
 function renderChatStatus(chat){text("chatState",chat.state);text("chatTextBytes",chat.text_queue_bytes);text("chatTextSentences",chat.text_queue_sentences);text("chatAudioQueue",chat.audio_queue_size);text("chatQueued",chat.queued_count);text("chatSpoken",chat.spoken_count);text("chatError",chat.last_error);if(chat.partial_text!==undefined)$("chatTranscript").textContent=chat.partial_text;}
 function renderLlmConfig(d){const llm=d.llm||{};$("llmBaseUrl").value=llm.base_url||"";$("llmChatPath").value=llm.chat_path||"";$("llmModelInput").value=llm.model||"";$("llmSystemPrompt").value=llm.system_prompt||"";$("llmThinking").value=llm.thinking||"";$("llmTemperature").value=llm.temperature??"";$("llmMaxTokens").value=llm.max_tokens??"";$("llmTlsVerify").checked=!!llm.tls_verify;$("llmApiKey").value="";}
 async function refresh(){try{const d=await api("/api/status");renderStatus(d);log("status ok");return d;}catch(e){setConnected(false,e.message||e.error||"Connection failed");log("status failed",e);throw e;}}
@@ -248,14 +289,16 @@ document.querySelectorAll("[data-step]").forEach(btn=>btn.addEventListener("clic
 document.querySelectorAll("[data-motor-dx]").forEach(btn=>btn.addEventListener("click",async()=>{const dx=+btn.dataset.motorDx*state.motor.step;const dy=+btn.dataset.motorDy*state.motor.step;try{const d=await sendMotor(state.motor.pan+dx,state.motor.tilt+dy);if(d){log("motor moved",d);refresh().catch(()=>{});}}catch(e){log("motor failed",e);}}));
 document.querySelectorAll("[data-face]").forEach(btn=>btn.addEventListener("click",async()=>{try{const d=await api("/api/face",{method:"POST",body:JSON.stringify({face:btn.dataset.face})});log("face set",d);refresh().catch(()=>{});}catch(e){log("face failed",e);}}));
 document.querySelectorAll("[data-motion]").forEach(btn=>btn.addEventListener("click",async()=>{try{const d=await api("/api/motion",{method:"POST",body:JSON.stringify({motion:btn.dataset.motion})});log("motion started",d);setTimeout(()=>refresh().catch(()=>{}),250);}catch(e){log("motion failed",e);}}));
-["left","right"].forEach(name=>{$(name+"LedBrightness").addEventListener("input",()=>text(name+"LedBrightnessOut",$(name+"LedBrightness").value));$(name+"LedColor").addEventListener("input",()=>{$(name+"LedPreview").style.background=$(name+"LedEnabled").checked?$(name+"LedColor").value:"#000";});$(name+"LedEnabled").addEventListener("change",()=>{$(name+"LedPreview").style.background=$(name+"LedEnabled").checked?$(name+"LedColor").value:"#000";});});
-document.querySelectorAll("[data-led-apply]").forEach(btn=>btn.addEventListener("click",async()=>{const name=btn.dataset.ledApply;const body={strip:name,enabled:$(name+"LedEnabled").checked,color:$(name+"LedColor").value,brightness:+$(name+"LedBrightness").value};try{const d=await api("/api/leds",{method:"POST",body:JSON.stringify(body)});log("led set",d);if(d.leds)renderLedStatus(d.leds);refresh().catch(()=>{});}catch(e){log("led failed",e);}}));
+$("ledBrightness").addEventListener("input",()=>text("ledBrightnessOut",$("ledBrightness").value));
+$("ledColor").addEventListener("input",()=>{$("ledColorName").value="custom";syncLedControls();});
+$("ledColorName").addEventListener("change",()=>syncLedControls());
+$("ledPreset").addEventListener("change",()=>{$("ledSpeed").value=ledPresetDefaults[$("ledPreset").value]||"";syncLedControls();});
+$("ledApplyBtn").addEventListener("click",async()=>{const target=$("ledTarget").value;const preset=$("ledPreset").value;const body={strip:target,enabled:$("ledEnabled").checked,brightness:+$("ledBrightness").value};let path="/api/leds";if(preset&&preset!=="none"){path="/api/leds/preset";body.preset=preset;body.speed=+$("ledSpeed").value||ledPresetDefaults[preset]||20;if(preset!=="rainbow")body.color=selectedLedColor();}else{body.color=selectedLedColor();if(body.color==="rainbow")body.color="red";}try{if(target!=="all"){const other=target==="left"?"right":"left";await api("/api/leds",{method:"POST",body:JSON.stringify({strip:other,enabled:false})});}const d=await api(path,{method:"POST",body:JSON.stringify(body)});log("led set",d);if(d.leds)renderLedStatus(d.leds);refresh().catch(()=>{});}catch(e){log("led failed",e);}});
+syncLedControls();
+renderLedPreview();
 endpoint.addEventListener("keydown",e=>{if(e.key==="Enter")refresh().then(startPolling).catch(()=>{});});
 endpoint.addEventListener("blur",()=>refresh().then(startPolling).catch(()=>{}));
 $("centerBtn").addEventListener("click",async()=>{try{const d=await sendMotor(0,45);if(d){log("motor centered",d);refresh().catch(()=>{});}}catch(e){log("center failed",e);}});
-$("ledAllOnBtn").addEventListener("click",async()=>{try{const d=await api("/api/leds",{method:"POST",body:JSON.stringify({strip:"all",enabled:true})});log("leds on",d);if(d.leds)renderLedStatus(d.leds);refresh().catch(()=>{});}catch(e){log("leds on failed",e);}});
-$("ledAllOffBtn").addEventListener("click",async()=>{try{const d=await api("/api/leds",{method:"POST",body:JSON.stringify({strip:"all",enabled:false})});log("leds off",d);if(d.leds)renderLedStatus(d.leds);refresh().catch(()=>{});}catch(e){log("leds off failed",e);}});
-$("ledStatusBtn").addEventListener("click",async()=>{try{const d=await api("/api/leds");log("led status",d);if(d.leds)renderLedStatus(d.leds);}catch(e){log("led status failed",e);}});
 $("ttsSpeakBtn").addEventListener("click",async()=>{const body={text:$("ttsText").value.trim(),voice:$("ttsVoiceInput").value.trim()||"zh-CN-XiaoxiaoNeural",rate:$("ttsRate").value.trim()||"+0%",volume:$("ttsVolume").value.trim()||"+0%",pitch:$("ttsPitch").value.trim()||"+0Hz",interrupt:$("ttsInterrupt").checked};if(!body.text){log("tts failed",{error:"missing_text"});return;}try{const d=await api("/api/tts",{method:"POST",body:JSON.stringify(body)});log("tts started",d);refresh().catch(()=>{});setTimeout(()=>refresh().catch(()=>{}),2500);}catch(e){log("tts failed",e);refresh().catch(()=>{});}});
 $("ttsStopBtn").addEventListener("click",async()=>{try{const d=await api("/api/tts/stop",{method:"POST",body:"{}"});log("tts stopped",d);refresh().catch(()=>{});}catch(e){log("tts stop failed",e);refresh().catch(()=>{});}});
 async function pollChat(keepGoing=false){try{const d=await api("/api/chat");renderChatStatus(d);log("chat status",d);const active=["streaming","queued","speaking","synthesizing","playing"].includes(d.state);if(keepGoing&&active){clearTimeout(state.chatTimer);state.chatTimer=setTimeout(()=>pollChat(true),900);}else if(!active){clearTimeout(state.chatTimer);refresh().catch(()=>{});}return d;}catch(e){log("chat status failed",e);throw e;}}
@@ -311,6 +354,8 @@ void HttpApi::registerRoutes()
     server_.on("/api/leds", HTTP_GET, [this]() { handleLedStatus(); });
     server_.on("/api/leds", HTTP_POST, [this]() { handleLeds(); });
     server_.on("/api/leds", HTTP_OPTIONS, [this]() { handleOptions(); });
+    server_.on("/api/leds/preset", HTTP_POST, [this]() { handleLeds(true); });
+    server_.on("/api/leds/preset", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/tts", HTTP_GET, [this]() { handleTtsStatus(); });
     server_.on("/api/tts", HTTP_POST, [this]() { handleTts(); });
     server_.on("/api/tts", HTTP_OPTIONS, [this]() { handleOptions(); });
@@ -692,7 +737,7 @@ void HttpApi::handleLedStatus()
     sendJson(response);
 }
 
-void HttpApi::handleLeds()
+void HttpApi::handleLeds(bool requirePreset)
 {
     JsonDocument body;
     String parseError;
@@ -712,28 +757,67 @@ void HttpApi::handleLeds()
     uint8_t red = 0;
     uint8_t green = 0;
     uint8_t blue = 0;
+    bool colorRainbow = false;
+    const char* colorName = "";
     const bool hasColor = body["color"].is<const char*>() || body["r"].is<int>() || body["red"].is<int>() ||
                           body["g"].is<int>() || body["green"].is<int>() || body["b"].is<int>() ||
                           body["blue"].is<int>();
-    if (hasColor && !parseRgbColor(body, red, green, blue, parseError)) {
-        sendError(400, parseError, "LED color must be #RRGGBB or integer RGB values from 0 to 255");
+    const bool hasPreset = body["preset"].is<const char*>();
+    if (requirePreset && !hasPreset) {
+        sendError(400, "missing_led_preset", "Specify preset for /api/leds/preset");
         return;
     }
 
     const bool hasEnabled = body["enabled"].is<bool>() || body["on"].is<bool>();
     const bool enabled = body["enabled"].is<bool>() ? body["enabled"].as<bool>() : (body["on"] | true);
+    const bool hasBrightnessField = !body["brightness"].isNull();
     const bool hasBrightness = body["brightness"].is<int>();
     int brightness = 0;
+    if (hasBrightnessField && !hasBrightness) {
+        sendError(400, "invalid_brightness", "LED brightness must be an integer from 0 to 255");
+        return;
+    }
     if (hasBrightness) {
         brightness = body["brightness"];
         if (brightness < 0 || brightness > LedStripController::kMaxBrightness) {
-            sendError(400, "invalid_brightness", "LED brightness must be 0..255");
+            sendError(400, "invalid_brightness", "LED brightness must be an integer from 0 to 255");
             return;
         }
     }
 
+    const bool hasSpeed = hasPreset && !body["speed"].isNull();
+    uint16_t speed = 0;
+    if (hasPreset && hasSpeed) {
+        if (!body["speed"].is<int>()) {
+            sendError(400, "invalid_speed", "LED preset speed must be an integer from 1 to 600");
+            return;
+        }
+        const int speedValue = body["speed"];
+        if (speedValue < LedStripController::kMinPresetSpeed || speedValue > LedStripController::kMaxPresetSpeed) {
+            sendError(400, "invalid_speed", "LED preset speed must be an integer from 1 to 600");
+            return;
+        }
+        speed = static_cast<uint16_t>(speedValue);
+    }
+
+    if (hasColor && !parseRgbColor(body, hasPreset, red, green, blue, colorRainbow, colorName, parseError)) {
+        sendError(400, parseError, "LED color must be a known name, #RRGGBB, or integer RGB values from 0 to 255");
+        return;
+    }
+
     String error;
-    if (body["index"].is<int>()) {
+    if (hasPreset) {
+        if (body["index"].is<int>()) {
+            sendError(400, "invalid_led_command", "LED presets cannot target a single pixel");
+            return;
+        }
+        if (!ledStripController_->setPreset(target, body["preset"].as<String>(), hasEnabled, enabled, hasColor,
+                                            colorRainbow, red, green, blue, colorName, hasBrightness,
+                                            static_cast<uint8_t>(brightness), hasSpeed, speed, error)) {
+            sendError(error == "led_not_configured" ? 503 : 400, error, "LED preset command rejected");
+            return;
+        }
+    } else if (body["index"].is<int>()) {
         if (!hasColor) {
             sendError(400, "missing_color", "Pixel commands require a color");
             return;
@@ -748,7 +832,7 @@ void HttpApi::handleLeds()
             return;
         }
         if (!ledStripController_->setStrip(target, hasEnabled, enabled, hasColor, red, green, blue, hasBrightness,
-                                           static_cast<uint8_t>(brightness), error)) {
+                                           static_cast<uint8_t>(brightness), colorName, error)) {
             sendError(error == "led_not_configured" ? 503 : 400, error, "LED command rejected");
             return;
         }
@@ -839,11 +923,32 @@ bool HttpApi::parseJsonBody(JsonDocument& doc, String& error)
     return deserializeJson(doc, body) == DeserializationError::Ok;
 }
 
-bool HttpApi::parseRgbColor(JsonDocument& body, uint8_t& red, uint8_t& green, uint8_t& blue, String& error)
+bool HttpApi::parseRgbColor(JsonDocument& body, bool allowRainbow, uint8_t& red, uint8_t& green, uint8_t& blue,
+                            bool& colorRainbow, const char*& colorName, String& error)
 {
+    colorRainbow = false;
+    colorName = "";
     if (body["color"].is<const char*>()) {
         String color = body["color"].as<String>();
         color.trim();
+        color.toLowerCase();
+        if (color == "rainbow") {
+            if (!allowRainbow) {
+                error = "invalid_color";
+                return false;
+            }
+            colorRainbow = true;
+            return true;
+        }
+        for (const auto& namedColor : kNamedLedColors) {
+            if (color == namedColor.name) {
+                red = namedColor.red;
+                green = namedColor.green;
+                blue = namedColor.blue;
+                colorName = namedColor.name;
+                return true;
+            }
+        }
         if (color.startsWith("#")) {
             color.remove(0, 1);
         }
@@ -881,6 +986,7 @@ bool HttpApi::parseRgbColor(JsonDocument& body, uint8_t& red, uint8_t& green, ui
     red = static_cast<uint8_t>(r);
     green = static_cast<uint8_t>(g);
     blue = static_cast<uint8_t>(b);
+    colorName = "";
     return true;
 }
 
@@ -895,6 +1001,10 @@ void HttpApi::writeLedStatus(JsonDocument& doc)
         strip["count"] = state.count;
         strip["enabled"] = state.enabled;
         strip["brightness"] = state.brightness;
+        strip["preset"] = state.preset;
+        strip["speed"] = state.speed;
+        strip["color_name"] = state.colorName;
+        strip["color_mode"] = state.colorMode;
         strip["updated_ms"] = state.updatedMs;
         strip["color"]["r"] = state.red;
         strip["color"]["g"] = state.green;
