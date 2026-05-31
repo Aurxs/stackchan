@@ -94,7 +94,7 @@ curl http://DEVICE_IP/api/status
 curl -H 'Content-Type: application/json' -d '{"face":"happy"}' http://DEVICE_IP/api/face
 curl -H 'Content-Type: application/json' -d '{"pan":0,"tilt":45,"speed":300}' http://DEVICE_IP/api/motor
 curl -H 'Content-Type: application/json' -d '{"motion":"shake"}' http://DEVICE_IP/api/motion
-curl -H 'Content-Type: application/json' -d '{"strip":"left","enabled":true,"color":"#ff8800","brightness":128}' http://DEVICE_IP/api/leds
+curl -H 'Content-Type: application/json' -d '{"strip":"left","enabled":true,"color":"red","brightness":96}' http://DEVICE_IP/api/leds
 curl http://DEVICE_IP/api/leds
 curl -H 'Content-Type: application/json' -d '{"text":"你好，我是 StackChan。"}' http://DEVICE_IP/api/tts
 curl http://DEVICE_IP/api/tts
@@ -104,7 +104,28 @@ curl -H 'Content-Type: application/json' -d '{"ssid":"YOUR_2G_WIFI","password":"
 
 Motor `pan` accepts `-120..120` degrees. Motor `tilt` accepts `0..90` degrees, with `45` as the center.
 
-`/api/leds` controls the 12 RGB LEDs exposed by StackChan-BSP. `strip` accepts `left`, `right`, or `all`; left maps to LED indexes `0..5`, right maps to `6..11`. `color` accepts `#RRGGBB`, or integer `r`, `g`, and `b` fields. `brightness` accepts `0..255`.
+`/api/leds` controls the 12 RGB LEDs exposed by StackChan-BSP. `strip` accepts `left`, `right`, or `all`; left maps to LED indexes `0..5`, right maps to `6..11`. Static calls use `/api/leds`; preset calls can use `/api/leds/preset` or the compatible `preset` field on `/api/leds`.
+
+LED parameters:
+
+| Group | Fields |
+| --- | --- |
+| Common | `strip`: `left`, `right`, `all`; `enabled`/`on`: boolean; `brightness`: `0..255`, default `96` |
+| Static color | `color`: named color, `#RRGGBB`, or `r/g/b` / `red/green/blue`; `index`: optional `0..5` single LED |
+| Named colors | `red`, `pink`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `white`, `warm_white` |
+| Presets | `preset`: `rainbow`, `sparkle`, `breath`; `speed`: optional int cycles per minute, `1..600` |
+| Preset colors | `rainbow` preset has no `color`; `sparkle` and `breath` accept normal colors or `color:"rainbow"` |
+| Status fields | `preset`, `speed`, `color_name`, `color_mode`, plus the existing `enabled`, `brightness`, `color.r/g/b` |
+
+LED examples:
+
+```sh
+curl -H 'Content-Type: application/json' -d '{"strip":"left","color":"red","brightness":96}' http://DEVICE_IP/api/leds
+curl -H 'Content-Type: application/json' -d '{"strip":"right","color":"#ff8800","brightness":128}' http://DEVICE_IP/api/leds
+curl -H 'Content-Type: application/json' -d '{"strip":"all","preset":"rainbow"}' http://DEVICE_IP/api/leds/preset
+curl -H 'Content-Type: application/json' -d '{"strip":"left","preset":"sparkle","color":"rainbow"}' http://DEVICE_IP/api/leds/preset
+curl -H 'Content-Type: application/json' -d '{"strip":"right","preset":"breath","color":"pink","brightness":160}' http://DEVICE_IP/api/leds/preset
+```
 
 `/api/tts` accepts optional `voice`, `rate`, `volume`, `pitch`, and `interrupt` fields. Defaults are `zh-CN-XiaoxiaoNeural`, `+0%`, `+0%`, `+0Hz`, and `false`.
 

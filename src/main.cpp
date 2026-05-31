@@ -94,6 +94,7 @@ void loop()
     wifiManager.loop();
     httpApi.loop();
     motionController.update();
+    ledStripController.update();
     updateNetworkScreen();
     displayStatus.loop();
 
@@ -101,5 +102,5 @@ void loop()
         displayStatus.showTemporaryIp(5000);
     }
 
-    delay(5);
+    delay(1);
 }

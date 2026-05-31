@@ -45,14 +45,15 @@ private:
     void handleChat();
     void handleChatStop();
     void handleLedStatus();
-    void handleLeds();
+    void handleLeds(bool requirePreset = false);
     void handleWifi();
     void handleRoot();
     void handleOptions();
     void handleNotFound();
 
     bool parseJsonBody(JsonDocument& doc, String& error);
-    bool parseRgbColor(JsonDocument& body, uint8_t& red, uint8_t& green, uint8_t& blue, String& error);
+    bool parseRgbColor(JsonDocument& body, bool allowRainbow, uint8_t& red, uint8_t& green, uint8_t& blue,
+                       bool& colorRainbow, const char*& colorName, String& error);
     void writeLedStatus(JsonDocument& doc);
     void sendJson(JsonDocument& doc, int status = 200);
     void sendError(int status, const String& code, const String& message);
