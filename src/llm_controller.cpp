@@ -240,10 +240,6 @@ bool LlmController::chat(const LlmChatRequest& request, String& error)
         ttsController_->stop(ignored);
     }
 
-    if (displayStatus_) {
-        displayStatus_->showMessage("LLM", "Thinking...", 1800);
-    }
-
     if (!workerTask_) {
         setInitError("llm_worker_task_failed");
         error = "llm_not_ready";
@@ -325,9 +321,6 @@ void LlmController::runRequest(const LlmChatRequest& request)
     if (!ok) {
         setError(error.isEmpty() ? "llm_failed" : error);
         return;
-    }
-    if (displayStatus_) {
-        displayStatus_->showMessage("LLM", "Speaking", 1400);
     }
     setState(State::Done);
 }
@@ -659,9 +652,6 @@ void LlmController::setError(const String& error)
     stopRequested_ = false;
     updatedMs_ = millis();
     xSemaphoreGive(mutex_);
-    if (displayStatus_) {
-        displayStatus_->showMessage("LLM Error", error, 3000);
-    }
     Serial.printf("[llm] error: %s\n", error.c_str());
 }
 
