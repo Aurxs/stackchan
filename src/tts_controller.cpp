@@ -367,6 +367,9 @@ String encodedTencentQuery(const TencentQueryParam* params, size_t count)
 bool buildTencentWebsocketUri(const TtsConfig& config, const TtsRequest& request, String& uri, String& error)
 {
     const time_t now = time(nullptr);
+    const String voiceType = request.tencentVoiceType.isEmpty() ? config.tencentVoiceType : request.tencentVoiceType;
+    const float speed = request.hasTencentSpeed ? request.tencentSpeed : config.tencentSpeed;
+    const float volume = request.hasTencentVolume ? request.tencentVolume : config.tencentVolume;
     TencentQueryParam params[] = {
         {"Action", "TextToStreamAudioWS"},
         {"AppId", config.tencentAppId},
@@ -376,11 +379,11 @@ bool buildTencentWebsocketUri(const TtsConfig& config, const TtsRequest& request
         {"SampleRate", "16000"},
         {"SecretId", config.tencentSecretId},
         {"SessionId", tencentSessionId()},
-        {"Speed", compactFloat(config.tencentSpeed)},
+        {"Speed", compactFloat(speed)},
         {"Text", request.text},
         {"Timestamp", String(static_cast<unsigned long>(now))},
-        {"VoiceType", config.tencentVoiceType},
-        {"Volume", compactFloat(config.tencentVolume)},
+        {"VoiceType", voiceType},
+        {"Volume", compactFloat(volume)},
     };
 
     const String rawQuery = rawTencentQuery(params, sizeof(params) / sizeof(params[0]));
@@ -1814,6 +1817,26 @@ bool TtsController::validateRequest(const TtsRequest& request, String& error) co
     }
     if (!validateProsody(request.pitch, "Hz")) {
         error = "invalid_pitch";
+        return false;
+    }
+    if (!request.tencentVoiceType.isEmpty()) {
+        if (request.tencentVoiceType.length() > 24) {
+            error = "invalid_tencent_voice_type";
+            return false;
+        }
+        for (size_t i = 0; i < request.tencentVoiceType.length(); ++i) {
+            if (!isDigit(request.tencentVoiceType[i])) {
+                error = "invalid_tencent_voice_type";
+                return false;
+            }
+        }
+    }
+    if (request.hasTencentSpeed && (request.tencentSpeed < -2.0f || request.tencentSpeed > 6.0f)) {
+        error = "invalid_tencent_speed";
+        return false;
+    }
+    if (request.hasTencentVolume && (request.tencentVolume < -10.0f || request.tencentVolume > 10.0f)) {
+        error = "invalid_tencent_volume";
         return false;
     }
     if (!isConfigured(error)) {

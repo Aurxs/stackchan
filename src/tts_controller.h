@@ -14,6 +14,11 @@ struct TtsRequest {
     String rate   = "+0%";
     String volume = "+0%";
     String pitch  = "+0Hz";
+    String tencentVoiceType;
+    bool hasTencentSpeed = false;
+    float tencentSpeed = 0.0f;
+    bool hasTencentVolume = false;
+    float tencentVolume = 0.0f;
     bool interrupt = false;
 };
 
