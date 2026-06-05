@@ -80,7 +80,7 @@ void setup()
     faceRenderer.begin();
     motionController.begin();
     ledStripController.begin();
-    ttsController.begin();
+    ttsController.begin(deviceConfig);
     llmController.begin(deviceConfig, ttsController, displayStatus);
     wifiManager.begin(deviceConfig);
     httpApi.begin(deviceConfig, wifiManager, motionController, faceRenderer, displayStatus, ttsController,

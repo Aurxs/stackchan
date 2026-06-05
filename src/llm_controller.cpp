@@ -6,6 +6,8 @@
 #include <WiFiClient.h>
 #include <WiFiClientSecure.h>
 
+#include <algorithm>
+
 namespace {
 struct BodyReadState {
     bool chunked = false;
@@ -117,6 +119,48 @@ bool findSentenceEnd(const String& text, int& endExclusive)
     return false;
 }
 
+int utf8CodepointCount(const String& text, int endExclusive)
+{
+    const int limit = std::min(endExclusive, static_cast<int>(text.length()));
+    int count = 0;
+    for (int i = 0; i < limit; ++i) {
+        if ((static_cast<uint8_t>(text[i]) & 0xC0) != 0x80) {
+            count++;
+        }
+    }
+    return count;
+}
+
+bool isSoftDelimiterAt(const String& text, int index, int& length)
+{
+    static constexpr const char* kSoftDelimiters[] = {"，", "、"};
+    for (const char* delimiter : kSoftDelimiters) {
+        const int delimiterLength = strlen(delimiter);
+        if (text.substring(index, index + delimiterLength) == delimiter) {
+            length = delimiterLength;
+            return true;
+        }
+    }
+    length = 0;
+    return false;
+}
+
+bool findSoftPhraseEnd(const String& text, int& endExclusive)
+{
+    static constexpr int kMinSoftPhraseChars = 18;
+    for (int i = 0; i < text.length(); ++i) {
+        int delimiterLength = 0;
+        if (isSoftDelimiterAt(text, i, delimiterLength)) {
+            const int candidateEnd = i + delimiterLength;
+            if (utf8CodepointCount(text, candidateEnd) >= kMinSoftPhraseChars) {
+                endExclusive = candidateEnd;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 int safeUtf8Cut(const String& text, int maxBytes)
 {
     if (text.length() <= maxBytes) {
@@ -217,6 +261,9 @@ bool LlmController::chat(const LlmChatRequest& request, String& error)
     if (!config_ || !config_->getLlmConfig(config) || config.baseUrl.isEmpty() || config.apiKey.isEmpty() ||
         config.model.isEmpty()) {
         error = "llm_not_configured";
+        return false;
+    }
+    if (request.speak && ttsController_ && !ttsController_->isConfigured(error)) {
         return false;
     }
 
@@ -393,6 +440,7 @@ bool LlmController::streamChat(const LlmConfig& config, const LlmChatRequest& re
     BodyReadState bodyReader;
     bodyReader.chunked = transferEncoding.indexOf("chunked") >= 0;
     uint32_t lastDataAt = millis();
+    uint32_t lastContentAt = 0;
     String line;
     bool done = false;
     while (!shouldStop() && !done && http.connected()) {
@@ -400,6 +448,16 @@ bool LlmController::streamChat(const LlmConfig& config, const LlmChatRequest& re
             if (millis() - lastDataAt > kStreamIdleTimeoutMs) {
                 error = "stream_timeout";
                 break;
+            }
+            if (request.speak && lastContentAt > 0 && millis() - lastContentAt >= kStreamPauseFlushMs) {
+                bool hasPending = false;
+                xSemaphoreTake(mutex_, portMAX_DELAY);
+                hasPending = !pendingSentence_.isEmpty();
+                xSemaphoreGive(mutex_);
+                if (hasPending && !flushPendingSentence(request, error)) {
+                    break;
+                }
+                lastContentAt = millis();
             }
             delay(10);
             continue;
@@ -451,6 +509,7 @@ bool LlmController::streamChat(const LlmConfig& config, const LlmChatRequest& re
 
         const String content = chunk["choices"][0]["delta"]["content"].as<String>();
         if (!content.isEmpty()) {
+            lastContentAt = millis();
             if (!handleContentDelta(content, request, error)) {
                 break;
             }
@@ -484,6 +543,9 @@ bool LlmController::flushCompleteSentences(const LlmChatRequest& request, String
         xSemaphoreTake(mutex_, portMAX_DELAY);
         int endExclusive = 0;
         if (findSentenceEnd(pendingSentence_, endExclusive)) {
+            sentence = pendingSentence_.substring(0, endExclusive);
+            pendingSentence_ = pendingSentence_.substring(endExclusive);
+        } else if (findSoftPhraseEnd(pendingSentence_, endExclusive)) {
             sentence = pendingSentence_.substring(0, endExclusive);
             pendingSentence_ = pendingSentence_.substring(endExclusive);
         } else if (pendingSentence_.length() > kMaxSentenceBytes) {

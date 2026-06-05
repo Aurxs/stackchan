@@ -18,6 +18,19 @@ struct LlmConfig {
     bool tlsVerify = false;
 };
 
+struct TtsConfig {
+    String provider;
+    bool fallbackEnabled = true;
+    String tencentAppId;
+    String tencentSecretId;
+    String tencentSecretKey;
+    String tencentVoiceType = "101026";
+    int tencentSampleRate = 16000;
+    String tencentCodec = "pcm";
+    float tencentSpeed = 0.0f;
+    float tencentVolume = 0.0f;
+};
+
 class DeviceConfig {
 public:
     bool begin();
@@ -27,6 +40,8 @@ public:
     bool clearWifiCredentials();
     bool getLlmConfig(LlmConfig& config) const;
     bool saveLlmConfig(const LlmConfig& config);
+    bool getTtsConfig(TtsConfig& config) const;
+    bool saveTtsConfig(const TtsConfig& config);
 
 private:
     static constexpr const char* kNamespace = "stackchan";
@@ -41,4 +56,14 @@ private:
     static constexpr const char* kLlmTemperature = "llm_temp";
     static constexpr const char* kLlmMaxTokens = "llm_max";
     static constexpr const char* kLlmTlsVerify = "llm_tls";
+    static constexpr const char* kTtsProvider = "tts_provider";
+    static constexpr const char* kTtsFallback = "tts_fb";
+    static constexpr const char* kTtsTencentAppId = "tts_appid";
+    static constexpr const char* kTtsTencentSecretId = "tts_sid";
+    static constexpr const char* kTtsTencentSecretKey = "tts_skey";
+    static constexpr const char* kTtsTencentVoiceType = "tts_voice";
+    static constexpr const char* kTtsTencentSampleRate = "tts_sr";
+    static constexpr const char* kTtsTencentCodec = "tts_codec";
+    static constexpr const char* kTtsTencentSpeed = "tts_speed";
+    static constexpr const char* kTtsTencentVolume = "tts_vol";
 };

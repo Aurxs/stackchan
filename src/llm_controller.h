@@ -50,6 +50,7 @@ private:
     static constexpr size_t kMaxPartialBytes = 4096;
     static constexpr uint32_t kQueueWaitMs = 5000;
     static constexpr uint32_t kStreamIdleTimeoutMs = 45000;
+    static constexpr uint32_t kStreamPauseFlushMs = 250;
 
     mutable SemaphoreHandle_t mutex_ = nullptr;
     TaskHandle_t workerTask_ = nullptr;

@@ -36,6 +36,8 @@ private:
     void handleFace();
     void handleMotor();
     void handleMotion();
+    void handleTtsConfig();
+    void handleSaveTtsConfig();
     void handleTtsStatus();
     void handleTts();
     void handleTtsStop();

@@ -15,5 +15,16 @@
     "max_tokens": 256,
     "tls_verify": false,
     "force": true
+  },
+  "tts": {
+    "provider": "edge",
+    "fallback_enabled": true,
+    "tencent_app_id": "",
+    "tencent_secret_id": "",
+    "tencent_secret_key": "",
+    "tencent_voice_type": "101026",
+    "tencent_speed": 0,
+    "tencent_volume": 0,
+    "force": false
   }
 }

@@ -81,5 +81,33 @@ else:
         key_text = "with API key" if api_key else "without API key"
         print(f"[dev] loaded LLM preset for model '{model}' at '{base_url}{chat_path}' {key_text}{force_text}")
 
+    tts = config.get("tts", {})
+    tts_provider = str(tts.get("provider", "")).strip().lower()
+    tts_fallback = as_bool(tts.get("fallback_enabled", True))
+    tencent_app_id = str(tts.get("tencent_app_id", "")).strip()
+    tencent_secret_id = str(tts.get("tencent_secret_id", "")).strip()
+    tencent_secret_key = str(tts.get("tencent_secret_key", "")).strip()
+    tencent_voice_type = str(tts.get("tencent_voice_type", "101026")).strip() or "101026"
+    tencent_speed = as_float(tts.get("tencent_speed", 0), 0)
+    tencent_volume = as_float(tts.get("tencent_volume", 0), 0)
+    tts_force = as_bool(tts.get("force", False))
+
+    if tts_provider:
+        defines.extend([
+            ("STACKCHAN_DEFAULT_TTS_PROVIDER", env.StringifyMacro(tts_provider)),
+            ("STACKCHAN_DEFAULT_TTS_FALLBACK_ENABLED", 1 if tts_fallback else 0),
+            ("STACKCHAN_DEFAULT_TTS_TENCENT_APP_ID", env.StringifyMacro(tencent_app_id)),
+            ("STACKCHAN_DEFAULT_TTS_TENCENT_SECRET_ID", env.StringifyMacro(tencent_secret_id)),
+            ("STACKCHAN_DEFAULT_TTS_TENCENT_SECRET_KEY", env.StringifyMacro(tencent_secret_key)),
+            ("STACKCHAN_DEFAULT_TTS_TENCENT_VOICE_TYPE", env.StringifyMacro(tencent_voice_type)),
+            ("STACKCHAN_DEFAULT_TTS_TENCENT_SPEED", tencent_speed),
+            ("STACKCHAN_DEFAULT_TTS_TENCENT_VOLUME", tencent_volume),
+        ])
+        if tts_force:
+            defines.append("STACKCHAN_FORCE_DEFAULT_TTS")
+        force_text = " with forced NVS overwrite" if tts_force else ""
+        fallback_text = "fallback enabled" if tts_fallback else "fallback disabled"
+        print(f"[dev] loaded TTS preset for provider '{tts_provider}' ({fallback_text}){force_text}")
+
     if defines:
         env.Append(CPPDEFINES=defines)

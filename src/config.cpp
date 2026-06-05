@@ -36,6 +36,38 @@ namespace {
 #ifndef STACKCHAN_DEFAULT_LLM_TLS_VERIFY
 #define STACKCHAN_DEFAULT_LLM_TLS_VERIFY 0
 #endif
+
+#ifndef STACKCHAN_DEFAULT_TTS_PROVIDER
+#define STACKCHAN_DEFAULT_TTS_PROVIDER ""
+#endif
+
+#ifndef STACKCHAN_DEFAULT_TTS_FALLBACK_ENABLED
+#define STACKCHAN_DEFAULT_TTS_FALLBACK_ENABLED 1
+#endif
+
+#ifndef STACKCHAN_DEFAULT_TTS_TENCENT_APP_ID
+#define STACKCHAN_DEFAULT_TTS_TENCENT_APP_ID ""
+#endif
+
+#ifndef STACKCHAN_DEFAULT_TTS_TENCENT_SECRET_ID
+#define STACKCHAN_DEFAULT_TTS_TENCENT_SECRET_ID ""
+#endif
+
+#ifndef STACKCHAN_DEFAULT_TTS_TENCENT_SECRET_KEY
+#define STACKCHAN_DEFAULT_TTS_TENCENT_SECRET_KEY ""
+#endif
+
+#ifndef STACKCHAN_DEFAULT_TTS_TENCENT_VOICE_TYPE
+#define STACKCHAN_DEFAULT_TTS_TENCENT_VOICE_TYPE "101026"
+#endif
+
+#ifndef STACKCHAN_DEFAULT_TTS_TENCENT_SPEED
+#define STACKCHAN_DEFAULT_TTS_TENCENT_SPEED 0.0f
+#endif
+
+#ifndef STACKCHAN_DEFAULT_TTS_TENCENT_VOLUME
+#define STACKCHAN_DEFAULT_TTS_TENCENT_VOLUME 0.0f
+#endif
 }  // namespace
 
 bool DeviceConfig::begin()
@@ -48,6 +80,12 @@ bool DeviceConfig::begin()
     const bool forceDefaultLlm = true;
 #else
     const bool forceDefaultLlm = false;
+#endif
+
+#ifdef STACKCHAN_FORCE_DEFAULT_TTS
+    const bool forceDefaultTts = true;
+#else
+    const bool forceDefaultTts = false;
 #endif
 
     const String defaultLlmBaseUrl = STACKCHAN_DEFAULT_LLM_BASE_URL;
@@ -66,6 +104,26 @@ bool DeviceConfig::begin()
             defaults.maxTokens    = STACKCHAN_DEFAULT_LLM_MAX_TOKENS;
             defaults.tlsVerify    = STACKCHAN_DEFAULT_LLM_TLS_VERIFY != 0;
             saveLlmConfig(defaults);
+        }
+    }
+
+    const String defaultTtsProvider = STACKCHAN_DEFAULT_TTS_PROVIDER;
+    if (ok && !defaultTtsProvider.isEmpty()) {
+        TtsConfig current;
+        getTtsConfig(current);
+        if (forceDefaultTts || current.provider.isEmpty()) {
+            TtsConfig defaults;
+            defaults.provider = defaultTtsProvider;
+            defaults.fallbackEnabled = STACKCHAN_DEFAULT_TTS_FALLBACK_ENABLED != 0;
+            defaults.tencentAppId = STACKCHAN_DEFAULT_TTS_TENCENT_APP_ID;
+            defaults.tencentSecretId = STACKCHAN_DEFAULT_TTS_TENCENT_SECRET_ID;
+            defaults.tencentSecretKey = STACKCHAN_DEFAULT_TTS_TENCENT_SECRET_KEY;
+            defaults.tencentVoiceType = STACKCHAN_DEFAULT_TTS_TENCENT_VOICE_TYPE;
+            defaults.tencentSampleRate = 16000;
+            defaults.tencentCodec = "pcm";
+            defaults.tencentSpeed = STACKCHAN_DEFAULT_TTS_TENCENT_SPEED;
+            defaults.tencentVolume = STACKCHAN_DEFAULT_TTS_TENCENT_VOLUME;
+            saveTtsConfig(defaults);
         }
     }
     return ok;
@@ -231,6 +289,111 @@ bool DeviceConfig::saveLlmConfig(const LlmConfig& config)
     preferences.putFloat(kLlmTemperature, normalized.temperature);
     preferences.putInt(kLlmMaxTokens, normalized.maxTokens);
     preferences.putBool(kLlmTlsVerify, normalized.tlsVerify);
+    preferences.end();
+    return true;
+}
+
+bool DeviceConfig::getTtsConfig(TtsConfig& config) const
+{
+    Preferences preferences;
+    if (!preferences.begin(kNamespace, true)) {
+        return false;
+    }
+
+    config.provider = preferences.getString(kTtsProvider, "");
+    config.fallbackEnabled = preferences.getBool(kTtsFallback, true);
+    config.tencentAppId = preferences.getString(kTtsTencentAppId, "");
+    config.tencentSecretId = preferences.getString(kTtsTencentSecretId, "");
+    config.tencentSecretKey = preferences.getString(kTtsTencentSecretKey, "");
+    config.tencentVoiceType = preferences.getString(kTtsTencentVoiceType, "101026");
+    config.tencentSampleRate = preferences.getInt(kTtsTencentSampleRate, 16000);
+    config.tencentCodec = preferences.getString(kTtsTencentCodec, "pcm");
+    config.tencentSpeed = preferences.getFloat(kTtsTencentSpeed, 0.0f);
+    config.tencentVolume = preferences.getFloat(kTtsTencentVolume, 0.0f);
+    preferences.end();
+
+    config.provider.trim();
+    config.provider.toLowerCase();
+    if (config.provider != "edge" && config.provider != "tencent") {
+        config.provider = "";
+    }
+    config.tencentAppId.trim();
+    config.tencentSecretId.trim();
+    config.tencentSecretKey.trim();
+    config.tencentVoiceType.trim();
+    if (config.tencentVoiceType.isEmpty()) {
+        config.tencentVoiceType = "101026";
+    }
+    config.tencentSampleRate = 16000;
+    config.tencentCodec = "pcm";
+    if (config.tencentSpeed < -2.0f || config.tencentSpeed > 6.0f) {
+        config.tencentSpeed = 0.0f;
+    }
+    if (config.tencentVolume < -10.0f || config.tencentVolume > 10.0f) {
+        config.tencentVolume = 0.0f;
+    }
+    return true;
+}
+
+bool DeviceConfig::saveTtsConfig(const TtsConfig& config)
+{
+    TtsConfig normalized = config;
+    normalized.provider.trim();
+    normalized.provider.toLowerCase();
+    normalized.tencentAppId.trim();
+    normalized.tencentSecretId.trim();
+    normalized.tencentSecretKey.trim();
+    normalized.tencentVoiceType.trim();
+    normalized.tencentCodec = "pcm";
+    normalized.tencentSampleRate = 16000;
+
+    if (!(normalized.provider.isEmpty() || normalized.provider == "edge" || normalized.provider == "tencent")) {
+        return false;
+    }
+    if (normalized.tencentAppId.length() > 32) {
+        return false;
+    }
+    for (size_t i = 0; i < normalized.tencentAppId.length(); ++i) {
+        if (!isDigit(normalized.tencentAppId[i])) {
+            return false;
+        }
+    }
+    if (normalized.tencentSecretId.length() > 128 || normalized.tencentSecretKey.length() > 128) {
+        return false;
+    }
+    if (normalized.tencentVoiceType.isEmpty()) {
+        normalized.tencentVoiceType = "101026";
+    }
+    if (normalized.tencentVoiceType.length() > 24) {
+        return false;
+    }
+    for (size_t i = 0; i < normalized.tencentVoiceType.length(); ++i) {
+        if (!isDigit(normalized.tencentVoiceType[i])) {
+            return false;
+        }
+    }
+    if (normalized.tencentSpeed < -2.0f || normalized.tencentSpeed > 6.0f) {
+        return false;
+    }
+    if (normalized.tencentVolume < -10.0f || normalized.tencentVolume > 10.0f) {
+        return false;
+    }
+
+    Preferences preferences;
+    if (!preferences.begin(kNamespace, false)) {
+        return false;
+    }
+
+    preferences.putString(kTtsProvider, normalized.provider);
+    preferences.putBool(kTtsFallback, normalized.fallbackEnabled);
+    preferences.putString(kTtsTencentAppId, normalized.tencentAppId);
+    preferences.putString(kTtsTencentSecretId, normalized.tencentSecretId);
+    preferences.putString(kTtsTencentSecretKey, normalized.tencentSecretKey);
+    preferences.putString(kTtsTencentVoiceType, normalized.tencentVoiceType);
+    preferences.putInt(kTtsTencentSampleRate, normalized.tencentSampleRate);
+    preferences.putString(kTtsTencentCodec, normalized.tencentCodec);
+    preferences.putFloat(kTtsTencentSpeed, normalized.tencentSpeed);
+    preferences.putFloat(kTtsTencentVolume, normalized.tencentVolume);
     preferences.end();
     return true;
 }
