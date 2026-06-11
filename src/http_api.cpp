@@ -244,10 +244,12 @@ const $=id=>document.getElementById(id);
 const nav=[...document.querySelectorAll(".nav button")];
 const endpoint=$("endpoint");
 const logEl=$("log");
+const logs=[];
+const maxLogs=120;
 const state={base:"",timer:null,chatTimer:null,motor:{pan:0,tilt:45,step:1,busy:false,lastSentAt:0}};
 function defaultBase(){return location.protocol.startsWith("http")?location.origin:"";}
 endpoint.value=defaultBase();
-function log(msg,data){const time=new Date().toLocaleTimeString();let line="["+time+"] "+msg;if(data)line+=" "+JSON.stringify(data);logEl.textContent=line+"\n"+logEl.textContent;}
+function log(msg,data){const time=new Date().toLocaleTimeString();let line="["+time+"] "+msg;if(data)line+=" "+JSON.stringify(data);logs.unshift(line);if(logs.length>maxLogs)logs.length=maxLogs;logEl.textContent=logs.join("\n");}
 function baseUrl(){let value=endpoint.value.trim();if(!value)value=defaultBase();if(value&&!/^https?:\/\//i.test(value))value="http://"+value;return value.replace(/\/+$/,"");}
 async function api(path,opts={}){const res=await fetch(baseUrl()+path,{headers:{"Content-Type":"application/json"},...opts});let data=null;try{data=await res.json();}catch(e){data={ok:false,message:"Non-JSON response"};}if(!res.ok)throw data;return data;}
 function fmtMs(ms){if(!ms&&ms!==0)return "-";const s=Math.floor(ms/1000);const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);return h+"h "+m+"m "+(s%60)+"s";}

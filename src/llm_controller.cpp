@@ -8,6 +8,8 @@
 
 #include <algorithm>
 
+#include "freertos/task.h"
+
 namespace {
 struct BodyReadState {
     bool chunked = false;
@@ -205,6 +207,14 @@ void LlmController::begin(DeviceConfig& config, TtsController& ttsController, Di
         Serial.printf("[llm] init failed: %s\n", initError_.c_str());
         return;
     }
+    if (!httpMutex_) {
+        httpMutex_ = xSemaphoreCreateMutex();
+    }
+    if (!httpMutex_) {
+        setInitError("llm_http_mutex_failed");
+        cleanupInitFailure();
+        return;
+    }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     ready_ = false;
     initError_ = "";
@@ -214,6 +224,7 @@ void LlmController::begin(DeviceConfig& config, TtsController& ttsController, Di
         if (xTaskCreatePinnedToCore(workerThunk, "llm", 12288, this, 2, &workerTask_, 1) != pdPASS) {
             workerTask_ = nullptr;
             setInitError("llm_worker_task_failed");
+            cleanupInitFailure();
             return;
         }
     }
@@ -427,9 +438,19 @@ bool LlmController::streamChat(const LlmConfig& config, const LlmChatRequest& re
     const char* responseHeaders[] = {"Transfer-Encoding"};
     http.collectHeaders(responseHeaders, 1);
 
+    registerActiveHttpClient(url.startsWith("https://") ? static_cast<Client*>(&secureClient)
+                                                        : static_cast<Client*>(&plainClient));
     const int status = http.POST(payload);
+    if (shouldStop()) {
+        unregisterActiveHttpClient(url.startsWith("https://") ? static_cast<Client*>(&secureClient)
+                                                              : static_cast<Client*>(&plainClient));
+        http.end();
+        return false;
+    }
     if (status != HTTP_CODE_OK) {
         error = String("http_") + status;
+        unregisterActiveHttpClient(url.startsWith("https://") ? static_cast<Client*>(&secureClient)
+                                                              : static_cast<Client*>(&plainClient));
         http.end();
         return false;
     }
@@ -523,6 +544,8 @@ bool LlmController::streamChat(const LlmConfig& config, const LlmChatRequest& re
         error = "stream_interrupted";
     }
 
+    unregisterActiveHttpClient(url.startsWith("https://") ? static_cast<Client*>(&secureClient)
+                                                          : static_cast<Client*>(&plainClient));
     http.end();
     return !shouldStop() && error.isEmpty();
 }
@@ -638,9 +661,64 @@ void LlmController::requestStop()
     state_ = State::Stopping;
     updatedMs_ = millis();
     xSemaphoreGive(mutex_);
+    stopActiveHttpClient();
     if (ttsController_) {
         String ignored;
         ttsController_->stop(ignored);
+    }
+}
+
+void LlmController::registerActiveHttpClient(Client* client)
+{
+    if (!httpMutex_) {
+        return;
+    }
+    xSemaphoreTake(httpMutex_, portMAX_DELAY);
+    activeHttpClient_ = client;
+    xSemaphoreGive(httpMutex_);
+}
+
+void LlmController::unregisterActiveHttpClient(Client* client)
+{
+    if (!httpMutex_) {
+        return;
+    }
+    xSemaphoreTake(httpMutex_, portMAX_DELAY);
+    if (activeHttpClient_ == client) {
+        activeHttpClient_ = nullptr;
+    }
+    xSemaphoreGive(httpMutex_);
+}
+
+void LlmController::stopActiveHttpClient()
+{
+    if (!httpMutex_) {
+        return;
+    }
+    xSemaphoreTake(httpMutex_, portMAX_DELAY);
+    Client* client = activeHttpClient_;
+    if (client) {
+        client->stop();
+    }
+    xSemaphoreGive(httpMutex_);
+}
+
+void LlmController::cleanupInitFailure()
+{
+    if (workerTask_) {
+        vTaskDelete(workerTask_);
+        workerTask_ = nullptr;
+    }
+    if (httpMutex_) {
+        xSemaphoreTake(httpMutex_, portMAX_DELAY);
+        activeHttpClient_ = nullptr;
+        xSemaphoreGive(httpMutex_);
+        vSemaphoreDelete(httpMutex_);
+        httpMutex_ = nullptr;
+    }
+    if (mutex_) {
+        vSemaphoreDelete(mutex_);
+        mutex_ = nullptr;
     }
 }
 

@@ -5,6 +5,7 @@
 #include "tts_controller.h"
 
 #include <Arduino.h>
+#include <Client.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -53,7 +54,9 @@ private:
     static constexpr uint32_t kStreamPauseFlushMs = 250;
 
     mutable SemaphoreHandle_t mutex_ = nullptr;
+    mutable SemaphoreHandle_t httpMutex_ = nullptr;
     TaskHandle_t workerTask_ = nullptr;
+    Client* activeHttpClient_ = nullptr;
     DeviceConfig* config_ = nullptr;
     TtsController* ttsController_ = nullptr;
     DisplayStatus* displayStatus_ = nullptr;
@@ -78,6 +81,10 @@ private:
     bool enqueueSentence(const String& sentence, const LlmChatRequest& request, String& error);
     void appendPartial(const String& text);
     void requestStop();
+    void registerActiveHttpClient(Client* client);
+    void unregisterActiveHttpClient(Client* client);
+    void stopActiveHttpClient();
+    void cleanupInitFailure();
     bool shouldStop() const;
     bool ensureReady(String& error) const;
     void setInitError(const String& error);

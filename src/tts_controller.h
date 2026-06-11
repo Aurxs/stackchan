@@ -142,6 +142,8 @@ private:
     bool pushAudioItem(uint8_t* data, size_t size, String& error);
     bool popAudioItem(AudioQueueItem& item);
     void clearQueuesLocked();
+    void cleanupInitFailure();
+    void releasePcmBuffer();
 
     bool ensureReady(String& error) const;
     void setInitError(const String& error);

@@ -16,6 +16,7 @@
 #include <sys/time.h>
 
 #include "freertos/event_groups.h"
+#include "freertos/task.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -894,6 +895,7 @@ void TtsController::begin()
     }
     if (!websocketMutex_) {
         setInitError("tts_websocket_mutex_failed");
+        cleanupInitFailure();
         return;
     }
 
@@ -909,6 +911,7 @@ void TtsController::begin()
         if (xTaskCreatePinnedToCore(synthThunk, "tts_synth", 12288, this, 3, &synthTask_, 1) != pdPASS) {
             synthTask_ = nullptr;
             setInitError("tts_synth_task_failed");
+            cleanupInitFailure();
             return;
         }
     }
@@ -916,6 +919,7 @@ void TtsController::begin()
         if (xTaskCreatePinnedToCore(playThunk, "tts_play", 8192, this, 3, &playTask_, 1) != pdPASS) {
             playTask_ = nullptr;
             setInitError("tts_play_task_failed");
+            cleanupInitFailure();
             return;
         }
     }
@@ -1761,6 +1765,55 @@ void TtsController::clearQueuesLocked()
     audioQueueCount_ = 0;
 }
 
+void TtsController::cleanupInitFailure()
+{
+    if (synthTask_) {
+        vTaskDelete(synthTask_);
+        synthTask_ = nullptr;
+    }
+    if (playTask_) {
+        vTaskDelete(playTask_);
+        playTask_ = nullptr;
+    }
+
+    if (websocketClient_) {
+        esp_websocket_client_stop(static_cast<esp_websocket_client_handle_t>(websocketClient_));
+        websocketClient_ = nullptr;
+    }
+
+    if (mutex_) {
+        xSemaphoreTake(mutex_, portMAX_DELAY);
+        clearQueuesLocked();
+        clearPcmStreamLocked();
+        if (audioData_) {
+            heap_caps_free(audioData_);
+            audioData_ = nullptr;
+            audioSize_ = 0;
+            audioCapacity_ = 0;
+        }
+        ready_ = false;
+        synthesizing_ = false;
+        playing_ = false;
+        playingAudioBytes_ = 0;
+        xSemaphoreGive(mutex_);
+    } else {
+        textQueue_.clear();
+        textQueueBytes_ = 0;
+        audioQueueCount_ = 0;
+    }
+
+    releasePcmBuffer();
+
+    if (websocketMutex_) {
+        vSemaphoreDelete(websocketMutex_);
+        websocketMutex_ = nullptr;
+    }
+    if (mutex_) {
+        vSemaphoreDelete(mutex_);
+        mutex_ = nullptr;
+    }
+}
+
 bool TtsController::ensureReady(String& error) const
 {
     if (!mutex_) {
@@ -2052,6 +2105,24 @@ void TtsController::releaseAudioBuffer()
     audioSize_ = 0;
     audioCapacity_ = 0;
     xSemaphoreGive(mutex_);
+}
+
+void TtsController::releasePcmBuffer()
+{
+    if (pcmBuffer_) {
+        heap_caps_free(pcmBuffer_);
+    }
+    pcmBuffer_ = nullptr;
+    pcmCapacity_ = 0;
+    pcmRead_ = 0;
+    pcmWrite_ = 0;
+    pcmSize_ = 0;
+    pcmStreamActive_ = false;
+    pcmStreamFinished_ = false;
+    pcmStartedPlaying_ = false;
+    pcmReceivedBytes_ = 0;
+    pcmPlayedBytes_ = 0;
+    pcmPlayBufferSlot_ = 0;
 }
 
 void TtsController::clearPcmStreamLocked()
