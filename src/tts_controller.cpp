@@ -1940,12 +1940,17 @@ bool TtsController::startPcmStream(String& error)
         return false;
     }
     if (!pcmBuffer_) {
-        pcmBuffer_ = static_cast<uint8_t*>(heap_caps_malloc(kPcmRingBytes, MALLOC_CAP_8BIT));
+        pcmBuffer_ = static_cast<uint8_t*>(heap_caps_malloc(kPcmRingBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
         if (!pcmBuffer_) {
-            error = "pcm_buffer_alloc_failed";
-            return false;
+            pcmBuffer_ = static_cast<uint8_t*>(heap_caps_malloc(kPcmInternalFallbackRingBytes, MALLOC_CAP_8BIT));
+            if (!pcmBuffer_) {
+                error = "pcm_buffer_alloc_failed";
+                return false;
+            }
+            pcmCapacity_ = kPcmInternalFallbackRingBytes;
+        } else {
+            pcmCapacity_ = kPcmRingBytes;
         }
-        pcmCapacity_ = kPcmRingBytes;
     }
 
     xSemaphoreTake(mutex_, portMAX_DELAY);
@@ -2051,6 +2056,7 @@ void TtsController::releaseAudioBuffer()
 
 void TtsController::clearPcmStreamLocked()
 {
+    const bool wasPcmPlaying = pcmStartedPlaying_ || pcmStreamActive_ || pcmStreamFinished_ || pcmSize_ > 0;
     pcmRead_ = 0;
     pcmWrite_ = 0;
     pcmSize_ = 0;
@@ -2060,6 +2066,10 @@ void TtsController::clearPcmStreamLocked()
     pcmReceivedBytes_ = 0;
     pcmPlayedBytes_ = 0;
     pcmPlayBufferSlot_ = 0;
+    if (wasPcmPlaying) {
+        playing_ = false;
+        playingAudioBytes_ = 0;
+    }
 }
 
 bool TtsController::hasPcmStreamLocked() const

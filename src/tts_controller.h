@@ -80,7 +80,8 @@ private:
     static constexpr size_t kMaxAudioQueueItems = 2;
     static constexpr uint32_t kMinSynthesisIntervalMs = 300;
     static constexpr uint8_t kSpeakerChannel = 0;
-    static constexpr size_t kPcmRingBytes = 32 * 1024;
+    static constexpr size_t kPcmRingBytes = 384 * 1024;
+    static constexpr size_t kPcmInternalFallbackRingBytes = 32 * 1024;
     static constexpr size_t kPcmStartBufferBytes = 9600;
     static constexpr uint32_t kPcmSampleRate = 16000;
     static constexpr size_t kPcmPlayBufferSamples = 2048;
