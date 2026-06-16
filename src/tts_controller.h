@@ -30,6 +30,7 @@ struct TtsStatus {
     String activeProvider;
     bool configured = false;
     bool fallbackEnabled = true;
+    bool muted = false;
     String lastFallbackReason;
     uint32_t audioBytes = 0;
     uint32_t updatedMs  = 0;
@@ -47,6 +48,7 @@ public:
     bool speak(const TtsRequest& request, String& error);
     bool enqueue(const TtsRequest& request, String& error, uint32_t timeoutMs = 0);
     bool stop(String& error);
+    void setMuted(bool muted);
     TtsStatus status() const;
     bool isBusy() const;
     bool isConfigured(String& error) const;
@@ -100,6 +102,7 @@ private:
     String lastFallbackReason_;
     bool ready_ = false;
     bool stopRequested_ = false;
+    bool muted_ = false;
     bool synthesizing_ = false;
     bool playing_ = false;
     void* websocketClient_ = nullptr;
@@ -150,6 +153,7 @@ private:
     bool validateRequest(const TtsRequest& request, String& error) const;
     bool getCurrentTtsConfig(TtsConfig& config, String& error) const;
     bool isTencentConfigured(const TtsConfig& config) const;
+    bool isMuted() const;
     bool waitUntilIdle(uint32_t timeoutMs) const;
     bool shouldStop() const;
     void resetAudioBuffer();

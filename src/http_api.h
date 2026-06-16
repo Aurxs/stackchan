@@ -41,6 +41,7 @@ private:
     void handleTtsStatus();
     void handleTts();
     void handleTtsStop();
+    void handleTtsMute();
     void handleLlmConfig();
     void handleSaveLlmConfig();
     void handleChatStatus();

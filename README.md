@@ -97,6 +97,7 @@ curl -H 'Content-Type: application/json' -d '{"motion":"shake"}' http://DEVICE_I
 curl -H 'Content-Type: application/json' -d '{"strip":"left","enabled":true,"color":"red","brightness":96}' http://DEVICE_IP/api/leds
 curl http://DEVICE_IP/api/leds
 curl -H 'Content-Type: application/json' -d '{"text":"你好，我是 StackChan。"}' http://DEVICE_IP/api/tts
+curl -H 'Content-Type: application/json' -d '{"muted":true}' http://DEVICE_IP/api/tts/mute
 curl http://DEVICE_IP/api/tts
 curl -H 'Content-Type: application/json' -d '{}' http://DEVICE_IP/api/tts/stop
 curl -H 'Content-Type: application/json' -d '{"ssid":"YOUR_2G_WIFI","password":"YOUR_PASSWORD"}' http://DEVICE_IP/api/wifi
@@ -128,6 +129,8 @@ curl -H 'Content-Type: application/json' -d '{"strip":"right","preset":"breath",
 ```
 
 `/api/tts` accepts optional `voice`, `rate`, `volume`, `pitch`, and `interrupt` fields. Defaults are `zh-CN-XiaoxiaoNeural`, `+0%`, `+0%`, `+0Hz`, and `false`.
+
+`POST /api/tts/mute` accepts `{"muted": true}` or `{"muted": false}`. This is a runtime-only switch: the robot boots with TTS output enabled, and mute does not change TTS queuing or synthesis behavior.
 
 Configure an OpenAI-compatible cloud model:
 

@@ -193,7 +193,7 @@ input[type=color]{height:42px;padding:3px;cursor:pointer}
 <div class="card"><h3>Firmware</h3><div class="metric"><span>Name</span><b id="fwName">-</b></div><div class="metric"><span>Version</span><b id="fwVersion">-</b></div><div class="metric"><span>Uptime</span><b id="uptime">-</b></div></div>
 <div class="card"><h3>Network</h3><div class="metric"><span>Mode</span><b id="wifiMode">-</b></div><div class="metric"><span>SSID</span><b id="wifiSsid">-</b></div><div class="metric"><span>IP</span><b id="wifiIp">-</b></div><div class="metric"><span>RSSI</span><b id="wifiRssi">-</b></div></div>
 <div class="card"><h3>Current State</h3><div class="metric"><span>Face</span><b id="faceState">-</b></div><div class="metric"><span>Pan</span><b id="panState">-</b></div><div class="metric"><span>Tilt</span><b id="tiltState">-</b></div><div class="metric"><span>Moving</span><b id="movingState">-</b></div><div class="metric"><span>Left LED</span><b id="ledLeftState">-</b></div><div class="metric"><span>Right LED</span><b id="ledRightState">-</b></div></div>
-<div class="card"><h3>TTS</h3><div class="metric"><span>State</span><b id="ttsState">-</b></div><div class="metric"><span>Provider</span><b id="ttsProvider">-</b></div><div class="metric"><span>Active</span><b id="ttsActiveProvider">-</b></div><div class="metric"><span>Configured</span><b id="ttsConfigured">-</b></div><div class="metric"><span>Fallback</span><b id="ttsFallback">-</b></div><div class="metric"><span>Voice</span><b id="ttsVoice">-</b></div><div class="metric"><span>Error</span><b id="ttsError">-</b></div><div class="metric"><span>Fallback reason</span><b id="ttsFallbackReason">-</b></div></div>
+<div class="card"><h3>TTS</h3><div class="metric"><span>State</span><b id="ttsState">-</b></div><div class="metric"><span>Provider</span><b id="ttsProvider">-</b></div><div class="metric"><span>Active</span><b id="ttsActiveProvider">-</b></div><div class="metric"><span>Configured</span><b id="ttsConfigured">-</b></div><div class="metric"><span>Muted</span><b id="ttsMutedState">-</b></div><div class="metric"><span>Fallback</span><b id="ttsFallback">-</b></div><div class="metric"><span>Voice</span><b id="ttsVoice">-</b></div><div class="metric"><span>Error</span><b id="ttsError">-</b></div><div class="metric"><span>Fallback reason</span><b id="ttsFallbackReason">-</b></div></div>
 <div class="card"><h3>TTS Queue</h3><div class="metric"><span>Text bytes</span><b id="ttsTextBytes">-</b></div><div class="metric"><span>Text sentences</span><b id="ttsTextSentences">-</b></div><div class="metric"><span>Audio queue</span><b id="ttsAudioQueue">-</b></div><div class="metric"><span>Audio bytes</span><b id="ttsAudioBytes">-</b></div><div class="metric"><span>Spoken</span><b id="ttsSpoken">-</b></div></div>
 <div class="card"><h3>LLM</h3><div class="metric"><span>Configured</span><b id="llmConfigured">-</b></div><div class="metric"><span>State</span><b id="llmState">-</b></div><div class="metric"><span>Model</span><b id="llmModel">-</b></div><div class="metric"><span>Error</span><b id="llmError">-</b></div></div>
 <div class="card full"><h3>Available APIs</h3>
@@ -202,7 +202,7 @@ input[type=color]{height:42px;padding:3px;cursor:pointer}
 <details class="apiItem"><summary><span>Motor</span><b>POST /api/motor</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"pan":0,"tilt":45,"speed":300}</code></b></div><div class="metric"><span>pan</span><b>Required integer degrees</b></div><div class="metric"><span>tilt</span><b>Required integer degrees, 0-90</b></div><div class="metric"><span>speed</span><b>Optional integer, default motion speed</b></div></div></details>
 <details class="apiItem"><summary><span>Motion</span><b>POST /api/motion</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"motion":"nod"}</code></b></div><div class="metric"><span>motion</span><b>nod, shake, center</b></div></div></details>
 <details class="apiItem"><summary><span>LED Strips</span><b>GET/POST /api/leds</b></summary><div class="apiParams"><div class="metric"><span>Static</span><b><code>{"strip":"left","color":"red","brightness":96}</code></b></div><div class="metric"><span>Preset</span><b><code>POST /api/leds/preset {"preset":"breath","color":"pink"}</code></b></div><div class="metric"><span>strip</span><b>left, right, all</b></div><div class="metric"><span>color</span><b>named, #RRGGBB, RGB fields; rainbow for sparkle/breath</b></div><div class="metric"><span>speed</span><b>Preset only, cycles per minute</b></div></div></details>
-<details class="apiItem"><summary><span>TTS</span><b>POST /api/tts</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"text":"hello","interrupt":true}</code></b></div><div class="metric"><span>Options</span><b>voice, rate, volume, pitch, interrupt</b></div><div class="metric"><span>Config</span><b>GET/POST /api/tts/config</b></div><div class="metric"><span>Status</span><b>GET /api/tts</b></div><div class="metric"><span>Stop</span><b>POST /api/tts/stop</b></div></div></details>
+<details class="apiItem"><summary><span>TTS</span><b>POST /api/tts</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"text":"hello","interrupt":true}</code></b></div><div class="metric"><span>Options</span><b>voice, rate, volume, pitch, interrupt</b></div><div class="metric"><span>Config</span><b>GET/POST /api/tts/config</b></div><div class="metric"><span>Mute</span><b>POST /api/tts/mute</b></div><div class="metric"><span>Status</span><b>GET /api/tts</b></div><div class="metric"><span>Stop</span><b>POST /api/tts/stop</b></div></div></details>
 <details class="apiItem"><summary><span>LLM Config</span><b>GET/POST /api/llm</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"base_url":"https://api.deepseek.com","chat_path":"/chat/completions","model":"deepseek-v4-flash"}</code></b></div><div class="metric"><span>Options</span><b>api_key, system_prompt, thinking, temperature, max_tokens, tls_verify</b></div></div></details>
 <details class="apiItem"><summary><span>Chat</span><b>POST /api/chat</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"message":"hello","speak":true,"interrupt_tts":true}</code></b></div><div class="metric"><span>Status</span><b>GET /api/chat</b></div><div class="metric"><span>Stop</span><b>POST /api/chat/stop</b></div><div class="metric"><span>Returns</span><b>partial_text, text_queue_bytes, audio_queue_size, spoken_count</b></div></div></details>
 <details class="apiItem"><summary><span>WiFi</span><b>POST /api/wifi</b></summary><div class="apiParams"><div class="metric"><span>Body</span><b><code>{"ssid":"Network","password":"secret"}</code></b></div><div class="metric"><span>ssid</span><b>Required WiFi network name</b></div><div class="metric"><span>password</span><b>Optional for open networks</b></div><div class="metric"><span>Also accepts</span><b>Form fields ssid and password</b></div></div></details>
@@ -230,7 +230,7 @@ input[type=color]{height:42px;padding:3px;cursor:pointer}
 <div class="grid">
 <div class="card wide"><h3>WiFi Setup</h3><div class="stack"><div class="notice">Saving WiFi credentials makes StackChan reconnect. Watch the device screen for the new IP address.</div><div class="field"><label for="ssid">SSID</label><input id="ssid" maxlength="32" autocomplete="off"></div><div class="field"><label for="password">Password</label><input id="password" type="password" maxlength="64"></div><div><button class="btn" id="wifiBtn">Save WiFi</button></div></div></div>
 <div class="card wide"><h3>LLM Setup</h3><div class="stack"><div class="field"><label for="llmBaseUrl">Base URL</label><input id="llmBaseUrl" maxlength="120" placeholder="https://api.deepseek.com"></div><div class="field"><label for="llmChatPath">Chat path</label><input id="llmChatPath" maxlength="80" placeholder="/chat/completions"></div><div class="field"><label for="llmApiKey">API key</label><input id="llmApiKey" type="password" maxlength="160" placeholder="Leave blank to keep existing key"></div><div class="field"><label for="llmModelInput">Model</label><input id="llmModelInput" maxlength="80" placeholder="deepseek-v4-flash"></div><div class="field"><label for="llmSystemPrompt">System prompt</label><textarea id="llmSystemPrompt" maxlength="512"></textarea></div><div class="miniGrid"><div class="field"><label for="llmThinking">Thinking</label><input id="llmThinking" maxlength="24" placeholder="disabled"></div><div class="field"><label for="llmTemperature">Temperature</label><input id="llmTemperature" type="number" min="0" max="2" step="0.1"></div><div class="field"><label for="llmMaxTokens">Max tokens</label><input id="llmMaxTokens" type="number" min="1" max="4096" step="1"></div><label class="check"><input id="llmTlsVerify" type="checkbox">Verify TLS</label></div><div class="actions"><button class="btn" id="llmLoadBtn">Load LLM</button><button class="btn secondary" id="llmSaveBtn">Save LLM</button></div></div></div>
-<div class="card wide"><h3>TTS Setup</h3><div class="stack"><div class="miniGrid"><div class="field"><label for="ttsProviderSelect">Provider</label><select id="ttsProviderSelect"><option value="">Select provider</option><option value="edge">EdgeTTS</option><option value="tencent">Tencent Cloud TTS</option></select></div><label class="check"><input id="ttsFallbackEnabled" type="checkbox" checked>Fallback to EdgeTTS</label></div><div class="configBlock" id="edgeTtsConfig"><h4>EdgeTTS</h4><div class="metric"><span>Credentials</span><b>Not required</b></div></div><div class="configBlock" id="tencentTtsConfig"><h4>Tencent Cloud TTS</h4><div class="miniGrid"><div class="field"><label for="ttsTencentAppId">AppID</label><input id="ttsTencentAppId" maxlength="32"></div><div class="field"><label for="ttsTencentSecretId">SecretID</label><input id="ttsTencentSecretId" maxlength="128"></div><div class="field"><label for="ttsTencentSecretKey">SecretKey</label><input id="ttsTencentSecretKey" type="password" maxlength="128" placeholder="Leave blank to keep existing key"></div></div><p class="muted" id="ttsSecretStatus">SecretKey not configured</p></div><div class="actions"><button class="btn" id="ttsConfigLoadBtn">Load TTS</button><button class="btn secondary" id="ttsConfigSaveBtn">Save TTS</button></div></div></div>
+<div class="card wide"><h3>TTS Setup</h3><div class="stack"><div class="miniGrid"><div class="field"><label for="ttsProviderSelect">Provider</label><select id="ttsProviderSelect"><option value="">Select provider</option><option value="edge">EdgeTTS</option><option value="tencent">Tencent Cloud TTS</option></select></div><label class="check"><input id="ttsFallbackEnabled" type="checkbox" checked>Fallback to EdgeTTS</label><label class="check"><input id="ttsMuted" type="checkbox">Mute TTS output</label></div><div class="configBlock" id="edgeTtsConfig"><h4>EdgeTTS</h4><div class="metric"><span>Credentials</span><b>Not required</b></div></div><div class="configBlock" id="tencentTtsConfig"><h4>Tencent Cloud TTS</h4><div class="miniGrid"><div class="field"><label for="ttsTencentAppId">AppID</label><input id="ttsTencentAppId" maxlength="32"></div><div class="field"><label for="ttsTencentSecretId">SecretID</label><input id="ttsTencentSecretId" maxlength="128"></div><div class="field"><label for="ttsTencentSecretKey">SecretKey</label><input id="ttsTencentSecretKey" type="password" maxlength="128" placeholder="Leave blank to keep existing key"></div></div><p class="muted" id="ttsSecretStatus">SecretKey not configured</p></div><div class="actions"><button class="btn" id="ttsConfigLoadBtn">Load TTS</button><button class="btn secondary" id="ttsConfigSaveBtn">Save TTS</button></div></div></div>
 <div class="card"><h3>Setup AP</h3><div class="metric"><span>SSID</span><b id="apSsid">-</b></div><div class="metric"><span>IP</span><b id="apIp">-</b></div><p class="muted">Use the setup AP if the device is not yet on your LAN.</p></div>
 </div>
 </section>
@@ -279,7 +279,7 @@ if(d.tts&&d.tts.voice&&(!$("ttsVoiceInput").value||$("ttsVoiceInput").value==="z
 if(d.tts&&d.tts.voice&&(!$("chatVoice").value||$("chatVoice").value==="zh-CN-XiaoxiaoNeural"))$("chatVoice").value=d.tts.voice;
 setConnected(true,d.wifi&&d.wifi.connected?"LAN connected to "+(d.wifi.ip||baseUrl()):"API reachable in "+((d.wifi&&d.wifi.mode)||"device")+" mode");
 }
-function renderTtsStatus(tts){text("ttsState",tts.state);text("ttsProvider",tts.provider);text("ttsActiveProvider",tts.active_provider);text("ttsConfigured",tts.configured?"yes":"no");text("ttsFallback",tts.fallback_enabled?"on":"off");text("ttsVoice",tts.voice);text("ttsError",tts.last_error);text("ttsFallbackReason",tts.last_fallback_reason);text("ttsTextBytes",tts.text_queue_bytes);text("ttsTextSentences",tts.text_queue_sentences);text("ttsAudioQueue",tts.audio_queue_size);text("ttsAudioBytes",tts.audio_bytes);text("ttsSpoken",tts.spoken_count);}
+function renderTtsStatus(tts){text("ttsState",tts.state);text("ttsProvider",tts.provider);text("ttsActiveProvider",tts.active_provider);text("ttsConfigured",tts.configured?"yes":"no");text("ttsMutedState",tts.muted?"on":"off");if(el("ttsMuted"))$("ttsMuted").checked=!!tts.muted;text("ttsFallback",tts.fallback_enabled?"on":"off");text("ttsVoice",tts.voice);text("ttsError",tts.last_error);text("ttsFallbackReason",tts.last_fallback_reason);text("ttsTextBytes",tts.text_queue_bytes);text("ttsTextSentences",tts.text_queue_sentences);text("ttsAudioQueue",tts.audio_queue_size);text("ttsAudioBytes",tts.audio_bytes);text("ttsSpoken",tts.spoken_count);}
 function syncTtsProviderFields(){const provider=$("ttsProviderSelect").value;const isTencent=provider==="tencent";if(el("edgeTtsConfig"))$("edgeTtsConfig").hidden=isTencent;if(el("tencentTtsConfig"))$("tencentTtsConfig").hidden=!isTencent;if(el("ttsFallbackEnabled"))$("ttsFallbackEnabled").disabled=!isTencent;if(el("ttsProviderTest"))$("ttsProviderTest").value=provider||"Not selected";if(el("ttsEdgeVoiceField"))$("ttsEdgeVoiceField").hidden=isTencent;if(el("ttsTencentVoiceField"))$("ttsTencentVoiceField").hidden=!isTencent;if(el("ttsRateField"))$("ttsRateField").hidden=isTencent;if(el("ttsTencentSpeedField"))$("ttsTencentSpeedField").hidden=!isTencent;if(el("ttsVolumeField"))$("ttsVolumeField").hidden=isTencent;if(el("ttsTencentVolumeField"))$("ttsTencentVolumeField").hidden=!isTencent;if(el("ttsPitchField"))$("ttsPitchField").hidden=isTencent;if(el("ttsRate")&&!$("ttsRate").value.includes("%"))$("ttsRate").value="+0%";}
 function renderTtsConfig(d){const tts=d.tts||{};$("ttsProviderSelect").value=tts.provider||"";$("ttsFallbackEnabled").checked=tts.fallback_enabled!==false;$("ttsTencentAppId").value=tts.tencent_app_id||"";$("ttsTencentSecretId").value=tts.tencent_secret_id||"";$("ttsTencentSecretKey").value="";text("ttsSecretStatus",tts.has_secret_key?"SecretKey configured":"SecretKey not configured");setSelectValue($("ttsTencentTestVoice"),tts.tencent_voice_type||"101026",tencentVoiceLabel(tts.tencent_voice_type));if(el("ttsTencentTestSpeed"))$("ttsTencentTestSpeed").value=String(tts.tencent_speed??0);if(el("ttsTencentTestVolume"))$("ttsTencentTestVolume").value=String(tts.tencent_volume??0);syncTtsProviderFields();}
 function hasSelectedTtsProvider(){return !!$("ttsProviderSelect").value;}
@@ -316,6 +316,7 @@ endpoint.addEventListener("blur",()=>refresh().then(startPolling).catch(()=>{}))
 $("ttsProviderSelect").addEventListener("change",syncTtsProviderFields);
 $("ttsConfigLoadBtn").addEventListener("click",async()=>{try{const d=await api("/api/tts/config");renderTtsConfig(d);log("tts config loaded",{provider:d.tts&&d.tts.provider,has_secret_key:d.tts&&d.tts.has_secret_key});}catch(e){log("tts config load failed",e);}});
 $("ttsConfigSaveBtn").addEventListener("click",async()=>{const body={provider:$("ttsProviderSelect").value,fallback_enabled:$("ttsFallbackEnabled").checked,tencent_app_id:$("ttsTencentAppId").value.trim(),tencent_secret_id:$("ttsTencentSecretId").value.trim()};const key=$("ttsTencentSecretKey").value.trim();if(key)body.tencent_secret_key=key;try{const d=await api("/api/tts/config",{method:"POST",body:JSON.stringify(body)});renderTtsConfig(d);log("tts config saved",{provider:d.tts&&d.tts.provider,has_secret_key:d.tts&&d.tts.has_secret_key});refresh().catch(()=>{});}catch(e){log("tts config save failed",e);}});
+$("ttsMuted").addEventListener("change",async()=>{const muted=$("ttsMuted").checked;try{const d=await api("/api/tts/mute",{method:"POST",body:JSON.stringify({muted})});log("tts mute saved",{muted:d.tts&&d.tts.muted});if(d.tts)renderTtsStatus(d.tts);refresh().catch(()=>{});}catch(e){$("ttsMuted").checked=!muted;log("tts mute failed",e);refresh().catch(()=>{});}});
 $("centerBtn").addEventListener("click",async()=>{try{const d=await sendMotor(0,45);if(d){log("motor centered",d);refresh().catch(()=>{});}}catch(e){log("center failed",e);}});
 $("ttsSpeakBtn").addEventListener("click",async()=>{const isTencent=$("ttsProviderSelect").value==="tencent";const body={text:$("ttsText").value.trim(),voice:$("ttsVoiceInput").value.trim()||"zh-CN-XiaoxiaoNeural",rate:$("ttsRate").value.trim()||"+0%",volume:$("ttsVolume").value.trim()||"+0%",pitch:$("ttsPitch").value.trim()||"+0Hz",interrupt:$("ttsInterrupt").checked};if(isTencent){body.tencent_voice_type=$("ttsTencentTestVoice").value.trim()||"101026";body.tencent_speed=+$("ttsTencentTestSpeed").value||0;body.tencent_volume=+$("ttsTencentTestVolume").value||0;}if(!body.text){log("tts failed",{error:"missing_text"});return;}if(!hasSelectedTtsProvider()){log("tts failed",{error:"tts_not_configured"});return;}try{const d=await api("/api/tts",{method:"POST",body:JSON.stringify(body)});log("tts started",d);refresh().catch(()=>{});setTimeout(()=>refresh().catch(()=>{}),2500);}catch(e){log("tts failed",e);refresh().catch(()=>{});}});
 $("ttsStopBtn").addEventListener("click",async()=>{try{const d=await api("/api/tts/stop",{method:"POST",body:"{}"});log("tts stopped",d);refresh().catch(()=>{});}catch(e){log("tts stop failed",e);refresh().catch(()=>{});}});
@@ -382,6 +383,8 @@ void HttpApi::registerRoutes()
     server_.on("/api/tts/config", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/tts/stop", HTTP_POST, [this]() { handleTtsStop(); });
     server_.on("/api/tts/stop", HTTP_OPTIONS, [this]() { handleOptions(); });
+    server_.on("/api/tts/mute", HTTP_POST, [this]() { handleTtsMute(); });
+    server_.on("/api/tts/mute", HTTP_OPTIONS, [this]() { handleOptions(); });
     server_.on("/api/llm", HTTP_GET, [this]() { handleLlmConfig(); });
     server_.on("/api/llm", HTTP_POST, [this]() { handleSaveLlmConfig(); });
     server_.on("/api/llm", HTTP_OPTIONS, [this]() { handleOptions(); });
@@ -425,6 +428,7 @@ void HttpApi::handleStatus()
     doc["tts"]["active_provider"] = tts.activeProvider;
     doc["tts"]["configured"]      = tts.configured;
     doc["tts"]["fallback_enabled"] = tts.fallbackEnabled;
+    doc["tts"]["muted"]           = tts.muted;
     doc["tts"]["last_fallback_reason"] = tts.lastFallbackReason;
     doc["tts"]["audio_bytes"]     = tts.audioBytes;
     doc["tts"]["text_queue_bytes"]     = tts.textQueueBytes;
@@ -618,6 +622,7 @@ void HttpApi::handleTtsStatus()
     response["tts"]["active_provider"] = tts.activeProvider;
     response["tts"]["configured"]  = tts.configured;
     response["tts"]["fallback_enabled"] = tts.fallbackEnabled;
+    response["tts"]["muted"]       = tts.muted;
     response["tts"]["last_fallback_reason"] = tts.lastFallbackReason;
     response["tts"]["audio_bytes"] = tts.audioBytes;
     response["tts"]["updated_ms"]  = tts.updatedMs;
@@ -680,6 +685,7 @@ void HttpApi::handleTts()
     response["tts"]["voice"] = tts.voice;
     response["tts"]["provider"] = tts.provider;
     response["tts"]["active_provider"] = tts.activeProvider;
+    response["tts"]["muted"] = tts.muted;
     sendJson(response, 202);
 }
 
@@ -698,6 +704,45 @@ void HttpApi::handleTtsStop()
     response["tts"]["voice"] = tts.voice;
     response["tts"]["provider"] = tts.provider;
     response["tts"]["active_provider"] = tts.activeProvider;
+    response["tts"]["muted"] = tts.muted;
+    sendJson(response);
+}
+
+void HttpApi::handleTtsMute()
+{
+    JsonDocument body;
+    String parseError;
+    if (!parseJsonBody(body, parseError)) {
+        sendError(parseError == "body_too_large" ? 413 : 400, parseError.isEmpty() ? "invalid_json" : parseError,
+                  parseError == "body_too_large" ? "Request body is too large" : "Request body must be JSON");
+        return;
+    }
+    if (!body["muted"].is<bool>()) {
+        sendError(400, "missing_muted", "muted must be a boolean");
+        return;
+    }
+
+    ttsController_->setMuted(body["muted"]);
+
+    const auto tts = ttsController_->status();
+    JsonDocument response;
+    response["ok"]                 = true;
+    response["tts"]["state"]       = tts.state;
+    response["tts"]["voice"]       = tts.voice;
+    response["tts"]["last_error"]  = tts.lastError;
+    response["tts"]["provider"]    = tts.provider;
+    response["tts"]["active_provider"] = tts.activeProvider;
+    response["tts"]["configured"]  = tts.configured;
+    response["tts"]["fallback_enabled"] = tts.fallbackEnabled;
+    response["tts"]["muted"]       = tts.muted;
+    response["tts"]["last_fallback_reason"] = tts.lastFallbackReason;
+    response["tts"]["audio_bytes"] = tts.audioBytes;
+    response["tts"]["updated_ms"]  = tts.updatedMs;
+    response["tts"]["text_queue_bytes"]     = tts.textQueueBytes;
+    response["tts"]["text_queue_sentences"] = tts.textQueueSentences;
+    response["tts"]["audio_queue_size"]     = tts.audioQueueSize;
+    response["tts"]["spoken_count"]         = tts.spokenCount;
+    response["tts"]["queued_count"]         = tts.queuedCount;
     sendJson(response);
 }
 

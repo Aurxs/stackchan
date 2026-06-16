@@ -1029,6 +1029,19 @@ bool TtsController::stop(String& error)
     return true;
 }
 
+void TtsController::setMuted(bool muted)
+{
+    if (!mutex_) {
+        return;
+    }
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    muted_ = muted;
+    updatedMs_ = millis();
+    xSemaphoreGive(mutex_);
+    M5.Speaker.setVolume(muted ? 0 : kSpeakerVolume);
+    M5.Speaker.setChannelVolume(kSpeakerChannel, muted ? 0 : 255);
+}
+
 TtsStatus TtsController::status() const
 {
     if (!mutex_) {
@@ -1508,7 +1521,8 @@ bool TtsController::playMp3(const uint8_t* data, size_t size, String& error)
     }
 
     M5.Speaker.begin();
-    M5.Speaker.setVolume(kSpeakerVolume);
+    M5.Speaker.setVolume(isMuted() ? 0 : kSpeakerVolume);
+    M5.Speaker.setChannelVolume(kSpeakerChannel, isMuted() ? 0 : 255);
     M5.Speaker.stop(kSpeakerChannel);
 
     MemoryAudioFileSource source(data, static_cast<uint32_t>(size));
@@ -1529,6 +1543,9 @@ bool TtsController::playMp3(const uint8_t* data, size_t size, String& error)
     }
 
     while (mp3->isRunning() && !shouldStop()) {
+        const bool muted = isMuted();
+        M5.Speaker.setVolume(muted ? 0 : kSpeakerVolume);
+        M5.Speaker.setChannelVolume(kSpeakerChannel, muted ? 0 : 255);
         if (!mp3->loop()) {
             break;
         }
@@ -1574,6 +1591,7 @@ bool TtsController::playPcmStream(String& error)
             return true;
         }
         const size_t bufferedBytes = pcmSize_;
+        const bool muted = muted_;
         pcmStartedPlaying_ = true;
         playing_ = true;
         state_ = State::Playing;
@@ -1581,8 +1599,8 @@ bool TtsController::playPcmStream(String& error)
         xSemaphoreGive(mutex_);
 
         M5.Speaker.begin();
-        M5.Speaker.setVolume(220);
-        M5.Speaker.setChannelVolume(kSpeakerChannel, 255);
+        M5.Speaker.setVolume(muted ? 0 : 220);
+        M5.Speaker.setChannelVolume(kSpeakerChannel, muted ? 0 : 255);
         M5.Speaker.stop(kSpeakerChannel);
         Serial.printf("[tts] Tencent PCM play start, buffered=%u bytes\n", static_cast<unsigned>(bufferedBytes));
         return true;
@@ -1590,7 +1608,7 @@ bool TtsController::playPcmStream(String& error)
 
     if (pcmSize_ < sizeof(int16_t)) {
         if (!pcmStreamActive_ && pcmStreamFinished_) {
-            if (M5.Speaker.isPlaying(kSpeakerChannel) > 0) {
+            if (!muted_ && M5.Speaker.isPlaying(kSpeakerChannel) > 0) {
                 xSemaphoreGive(mutex_);
                 delay(5);
                 return true;
@@ -1614,6 +1632,7 @@ bool TtsController::playPcmStream(String& error)
         return true;
     }
 
+    const bool muted = muted_;
     if (M5.Speaker.isPlaying(kSpeakerChannel) >= 2) {
         xSemaphoreGive(mutex_);
         delay(2);
@@ -1647,6 +1666,8 @@ bool TtsController::playPcmStream(String& error)
     updatedMs_ = millis();
     xSemaphoreGive(mutex_);
 
+    M5.Speaker.setVolume(muted ? 0 : 220);
+    M5.Speaker.setChannelVolume(kSpeakerChannel, muted ? 0 : 255);
     M5.Speaker.playRaw(samples, sampleCount, kPcmSampleRate, false, 1, kSpeakerChannel, false);
     delay(1);
     return true;
@@ -1919,6 +1940,17 @@ bool TtsController::isTencentConfigured(const TtsConfig& config) const
 {
     return !config.tencentAppId.isEmpty() && !config.tencentSecretId.isEmpty() && !config.tencentSecretKey.isEmpty() &&
            !config.tencentVoiceType.isEmpty();
+}
+
+bool TtsController::isMuted() const
+{
+    if (!mutex_) {
+        return false;
+    }
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    const bool muted = muted_;
+    xSemaphoreGive(mutex_);
+    return muted;
 }
 
 bool TtsController::waitUntilIdle(uint32_t timeoutMs) const
@@ -2203,6 +2235,7 @@ TtsStatus TtsController::snapshotLocked() const
     }
     result.voice = activeRequest_.voice;
     result.lastError = lastError_;
+    result.muted = muted_;
     result.activeProvider = activeProvider_;
     result.lastFallbackReason = lastFallbackReason_;
     result.audioBytes = audioSize_ + playingAudioBytes_;

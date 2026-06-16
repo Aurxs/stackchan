@@ -145,6 +145,7 @@ http://DEVICE_IP/
 - 执行动作：`center`、`nod`、`shake`。
 - 控制 StackChan-BSP 原生 12 颗机身 RGB LED：左侧 `0..5`，右侧 `6..11`。
 - 通过 API 触发 Edge TTS 播放。
+- 通过 `/api/tts/mute` 临时静音 TTS 输出；该开关不写入 NVS，重启后默认出声。
 - 保存新的 WiFi 凭据。
 - 查看原始 `/api/status` JSON。
 
@@ -276,6 +277,16 @@ curl -H 'Content-Type: application/json' \
 ```sh
 curl http://DEVICE_IP/api/tts
 ```
+
+临时静音 TTS 输出：
+
+```sh
+curl -H 'Content-Type: application/json' \
+  -d '{"muted":true}' \
+  http://DEVICE_IP/api/tts/mute
+```
+
+该开关只保存在运行时内存中。调用 `{"muted":false}` 会恢复出声，设备重启后也会自动恢复默认出声。静音不会改变 TTS 排队或合成流程，只会让扬声器通道不出声。
 
 停止当前 TTS：
 
